@@ -4,19 +4,23 @@
 usage: python3 eval_detection.py SESSION[:LEARN_S] ... [--poses sensors.mac.json]
            [--window-s 0.0] [--eps 0.4] [--min-samples 4] [--vmove 0.1] [--min-points 5]
            [--confirm-hits 3] [--gate 0.9] [--max-misses 25] [--min-new-points 6]
-           [--min-sensors 1] [--init-moving-min 0] [--moving-tracks-only]
-           [--sweep PARAM=v1,v2,...]
+           [--min-sensors 1] [--init-moving-min 0] [--xy-cluster 0] [--max-misses-still -1]
+           [--moving-tracks-only] [--sweep PARAM=v1,v2,...]
        e.g. python3 eval_detection.py data/..._walk:45 data/..._empty:45 --sweep window-s=0,0.3,0.5,1.0
 
 Pipeline per 0.1 s tick, as radar_dash_viewer.py runs it with --no-classify:
   world points (T from meta.json or --poses; 0.3-9 m sensor-range filter)
   -> background learned from |Doppler| < 0.05 points for the first LEARN_S seconds, then frozen
   -> foreground = |Doppler| >= vmove or not background
-  -> pool of the last window-s seconds -> tracking.cluster(eps, min-samples)
+  -> pool of the last window-s seconds -> tracking.cluster(eps, min-samples, xy-cluster)
   -> tracking.detections(min-points) -> [min-sensors gate]
-  -> Tracker.update(min-new-points, ...)  [init-moving-min gate on NEW tracks only]
+  -> Tracker.update(min-new-points, max-misses, max-misses-still, ...)
+     [init-moving-min gate on NEW tracks only]
 min-new-points is Tracker's min_new_points (6 in the viewer): a detection needs that many
 points to start a track, so with min-points 5 a 5-point detection can only extend one.
+xy-cluster 1 clusters on x, y only (viewer --xy-cluster). max-misses-still >= 0 keeps tracks
+whose last 5 detections had no moving point for that many misses instead of max-misses
+(viewer --max-misses-still); -1 = off.
 init-moving-min exists only in this script; the min-sensors gate (passes_sensor_gate) is
 also used by radar_dash_viewer.py --sparse.
 
@@ -46,9 +50,9 @@ PERSON_ROLES = {"walk", "two_people", "pose_check"}
 QUIET_ROLES = {"empty", "fan", "chair"}
 DEFAULTS = {"window-s": 0.0, "eps": 0.4, "min-samples": 4, "vmove": 0.1, "min-points": 5,
             "confirm-hits": 3, "gate": 0.9, "max-misses": 25, "min-new-points": 6,
-            "min-sensors": 1, "init-moving-min": 0}
+            "min-sensors": 1, "init-moving-min": 0, "xy-cluster": 0, "max-misses-still": -1}
 INT_PARAMS = {"min-samples", "min-points", "confirm-hits", "max-misses", "min-new-points",
-              "min-sensors", "init-moving-min"}
+              "min-sensors", "init-moving-min", "xy-cluster", "max-misses-still"}
 ACTIVE_BLOCK_S = 5.0        # active-window inference for person sessions without go/done
 ACTIVE_MIN_MOVING = 0.3     # moving points per sensor frame, mean over sensors
 ACTIVE_VMOVE = 0.1
@@ -191,9 +195,11 @@ def replay(sess, p, moving_only=False):
     moving_only: count a confirmed track only once it has been given a detection with
     >= 1 moving point (so tracks living purely on static residual points are left out).
     """
+    still = int(p["max-misses-still"])
     tracker = GatedTracker(init_moving_min=int(p["init-moving-min"]), gate=p["gate"],
                            max_misses=int(p["max-misses"]), confirm_hits=int(p["confirm-hits"]),
-                           min_new_points=int(p["min-new-points"]))
+                           min_new_points=int(p["min-new-points"]),
+                           max_misses_still=still if still >= 0 else None)
     bg, pool = sess["bg"], deque()
     a_start, a_end = sess["active"]
     counts, ids, first_seen, series = [], set(), {}, []
@@ -208,7 +214,8 @@ def replay(sess, p, moving_only=False):
         p_sid = np.concatenate([q[3] for q in pool] + [sid[idx]])
         pool.append((t, xyz[idx], vel[idx], sid[idx]))
 
-        dets = detections(p_xyz, cluster(p_xyz, p["eps"], int(p["min-samples"])),
+        dets = detections(p_xyz, cluster(p_xyz, p["eps"], int(p["min-samples"]),
+                                         xy_only=bool(p["xy-cluster"])),
                           min_points=int(p["min-points"]))
         kept = []
         for d in dets:
