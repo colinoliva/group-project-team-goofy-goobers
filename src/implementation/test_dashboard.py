@@ -444,6 +444,63 @@ class ProductBasicsTest(unittest.TestCase):
             self.assertEqual([e[1] for e in events], ["go", "done"])
 
 
+class TrackingOptionsTest(unittest.TestCase):
+    """Opt-in --xy-cluster / --max-misses / --max-misses-still; defaults unchanged."""
+
+    def test_parser_defaults_and_flags(self):
+        a = mock_args()
+        self.assertEqual((a.xy_cluster, a.max_misses, a.max_misses_still), (False, 25, None))
+        a = mock_args(["--xy-cluster", "--max-misses", "50", "--max-misses-still", "300"])
+        self.assertEqual((a.xy_cluster, a.max_misses, a.max_misses_still), (True, 50, 300))
+
+    def test_engine_passes_options_to_every_tracker(self):
+        src = V.MockSource()
+        eng = V.Engine(src, 30.0, 0.4, 0.1)
+        self.assertEqual((eng.xy_cluster, eng.tracker.max_misses, eng.tracker.max_misses_still),
+                         (False, 25, None))
+        eng = V.Engine(src, 30.0, 0.4, 0.1, xy_cluster=True, max_misses=50, max_misses_still=300)
+        eng.src = types.SimpleNamespace(live=True)        # relearn only resets live sources
+        eng.relearn()
+        self.assertEqual((eng.tracker.max_misses, eng.tracker.max_misses_still), (50, 300))
+
+    def run_engine(self, **options):
+        """60 ticks on a fake clock of 6 moving points close in xy but 1 m apart in z; returns
+        the number of tracks per tick."""
+        clock = types.SimpleNamespace(t=9000.0)
+        real_time = V.time
+        V.time = types.SimpleNamespace(time=lambda: clock.t, strftime=real_time.strftime,
+                                       localtime=real_time.localtime)
+        rng, counts = np.random.default_rng(5), []
+        try:
+            mock = V.MockSource()
+
+            class Replay:
+                live, sensors, label = False, mock.sensors, "test"
+
+                def background_points(self):
+                    return np.empty((0, 3))
+
+                def next_frame(self):
+                    if eng.state.get("history") is not None:
+                        counts.append(len(eng.state["tracks"]))
+                    if len(counts) >= 60:
+                        eng.halt.set()
+                    clock.t += 0.1
+                    xyz = np.column_stack([rng.normal(0.5, 0.05, (6, 2)), np.resize([0.4, 1.4], 6)])
+                    return {"xyz": xyz, "vel": np.full(6, 0.5), "snr": np.full(6, 20.0),
+                            "sid": np.arange(6) % 3, "frames": []}
+
+            eng = V.Engine(Replay(), 30.0, 0.4, 0.1, classify=False, window_s=0.0, **options)
+            eng.run()
+        finally:
+            V.time = real_time
+        return counts
+
+    def test_xy_cluster_reaches_the_pipeline(self):
+        self.assertEqual(max(self.run_engine()), 0)                  # 3-D: two 3-point groups
+        self.assertEqual(self.run_engine(xy_cluster=True)[10:], [1] * 50)
+
+
 class MockModeUnchangedTest(unittest.TestCase):
     def test_dense_mock_still_tracks_two_people(self):
         """Dense mock on a fake clock (fixed times, seeded): the classic pipeline keeps 2 tracks."""

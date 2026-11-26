@@ -540,11 +540,14 @@ def settings_label(changes):
 # ---------------------------------------------------------------------------
 class Engine(threading.Thread):
     def __init__(self, source, learn_s, eps, v_move, classify=True, model_path=None, window_s=0.5,
-                 sparse=False, config=None):
+                 sparse=False, config=None, xy_cluster=False, max_misses=25, max_misses_still=None):
         """Settings come from config (an EngineConfig, read every tick); without one they are
-        built from the arguments, so Engine(...) with arguments behaves as before."""
+        built from the arguments, so Engine(...) with arguments behaves as before.
+        xy_cluster, max_misses, max_misses_still: opt-in tracking.cluster / Tracker options,
+        fixed for the run (--xy-cluster, --max-misses, --max-misses-still)."""
         super().__init__(daemon=True)
         self.src, self.learn_s = source, learn_s
+        self.xy_cluster, self.max_misses, self.max_misses_still = xy_cluster, max_misses, max_misses_still
         self.config = config or EngineConfig(
             mode="sparse" if sparse else "classic", window_s=window_s,
             min_sensors=2 if sparse else 1, eps=eps, vmove=v_move, classify=classify)
@@ -558,7 +561,7 @@ class Engine(threading.Thread):
             from xgboost import XGBClassifier
             self.model = XGBClassifier()
             self.model.load_model(model_path)
-        self.bg, self.tracker = Background(), Tracker()
+        self.bg, self.tracker = Background(), self.new_tracker()
         if hasattr(source, "sensors"):
             self.sensor_pos = np.asarray([sensor["T"][:3, 3] for sensor in source.sensors])
         else:
@@ -571,6 +574,9 @@ class Engine(threading.Thread):
             for _ in range(5):
                 self.bg.learn(source.background_points())
             self.bg.freeze()
+
+    def new_tracker(self):
+        return Tracker(max_misses=self.max_misses, max_misses_still=self.max_misses_still)
 
     def new_heat_map(self):
         from presence import HEAT_DEFAULTS, HeatMap
@@ -593,7 +599,7 @@ class Engine(threading.Thread):
     def relearn(self):
         if self.src.live:
             self.bg.reset()
-            self.tracker = Tracker()
+            self.tracker = self.new_tracker()
             self.pool.clear()
             self.heat = None
             self.t_learn = time.time()
@@ -641,7 +647,7 @@ class Engine(threading.Thread):
                 p_sid = np.concatenate([p[4] for p in self.pool] + [sid[idx]])
                 n_old = len(p_xyz) - len(idx)
                 self.pool.append((t0, xyz[idx], vel[idx], snr[idx], sid[idx]))
-                lab = cluster(p_xyz, c["eps"])
+                lab = cluster(p_xyz, c["eps"], xy_only=self.xy_cluster)
                 dets = detections(p_xyz, lab)
                 if c["min_sensors"] >= 2:         # eval_detection's min-sensors gate
                     dets = [d for d in dets
@@ -651,6 +657,7 @@ class Engine(threading.Thread):
                         gated.append((d["lo"].copy(), d["hi"].copy(), d["n"], int(np.sum(cnt >= 2))))
                 for d in dets:
                     d["pool_idx"] = d["idx"]
+                    d["n_moving"] = int(np.sum(np.abs(p_vel[d["idx"]]) >= c["vmove"]))   # Tracker still/moving
                     cur = d["idx"][d["idx"] >= n_old] - n_old
                     d["idx"] = idx[cur]               # this tick's points, for rendering
                 if c["classify"]:
@@ -1589,6 +1596,13 @@ def build_parser():
                     help="EXPERIMENTAL: pool foreground points over this many seconds before "
                          "clustering; gave false tracks in an empty-room test "
                          "(default: %(default)s = no pooling, the previous behaviour)")
+    ap.add_argument("--xy-cluster", action="store_true",
+                    help="cluster on x, y only, ignoring z (default: x, y, z)")
+    ap.add_argument("--max-misses", type=int, default=25,
+                    help="drop a track after this many 0.1 s ticks without a detection")
+    ap.add_argument("--max-misses-still", type=int, default=None,
+                    help="tracks whose last 5 detections had no moving point are dropped after "
+                         "this many misses instead (default: off, --max-misses for all tracks)")
     ap.add_argument("--extent", type=float, default=4.0, help="half-width of the plotted area, m")
     ap.add_argument("--port", type=int, default=8050)
     ap.add_argument("--lan", action="store_true",
@@ -1643,7 +1657,8 @@ def main():
     if args.record and args.live:                 # --record: start one right away, as before
         print("  " + rec_ctl.start(args.scenario, args.people, args.room, args.notes)[1])
     engine = Engine(source, args.learn, args.eps, args.vmove, model_path=args.model,
-                    config=EngineConfig.from_args(args))
+                    config=EngineConfig.from_args(args), xy_cluster=args.xy_cluster,
+                    max_misses=args.max_misses, max_misses_still=args.max_misses_still)
     engine.start()
     app = create_app(source, engine, rec_ctl, args)
 
