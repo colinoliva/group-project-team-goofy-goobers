@@ -176,7 +176,7 @@ def prepare(path, learn_s, poses):
     return {"name": os.path.basename(os.path.normpath(path)), "scenario": scenario, "role": role,
             "ticks": merged, "snr": snrs, "n_frames": n_frames,
             "sensor_names": {i: name for i, (name, _) in Ts.items()},
-            "n_learn": n_learn, "bg": bg, "start": start,
+            "n_learn": n_learn, "bg": bg, "start": start, "n_sensors": max(Ts) + 1 if Ts else 0,
             "active": (a_start, a_end), "how": how, "learn_s": learn_s}
 
 
@@ -189,11 +189,16 @@ def passes_sensor_gate(d, sid, min_sensors):
     return int(np.sum(counts >= 2)) >= int(min_sensors)
 
 
-def replay(sess, p, moving_only=False):
+def replay(sess, p, moving_only=False, trace=None):
     """Run the pipeline with parameters p; return metrics over the active window.
 
     moving_only: count a confirmed track only once it has been given a detection with
     >= 1 moving point (so tracks living purely on static residual points are left out).
+    trace: optional list; when given, one dict per tick from the end of learning (also
+    outside the active window) is appended: t, present {track id: xy of the confirmed
+    track}, matched {track id: {n, n_moving, sensors {sensor: points}, xy} of the detection
+    that updated it this tick}, fg (foreground points per sensor), n_det (detections after
+    the min-sensors gate). Recording it changes nothing else (analyze_tracking_ab.py).
     """
     still = int(p["max-misses-still"])
     tracker = GatedTracker(init_moving_min=int(p["init-moving-min"]), gate=p["gate"],
@@ -223,9 +228,20 @@ def replay(sess, p, moving_only=False):
                 continue
             d["n_moving"] = int(np.sum(np.abs(p_vel[d["idx"]]) >= p["vmove"]))
             kept.append(d)
-        confirmed, _ = tracker.update(kept, t)
+        confirmed, assign = tracker.update(kept, t)
         if moving_only:
             confirmed = [tr for tr in confirmed if tr.id in tracker.moved]
+        if trace is not None:
+            shown = {tr.id for tr in confirmed}
+            trace.append({
+                "t": t, "n_det": len(kept),
+                "present": {tr.id: tr.pos[:2].copy() for tr in confirmed},
+                "fg": np.bincount(sid[idx].astype(int), minlength=sess.get("n_sensors", 3)),
+                "matched": {tid: {"n": int(kept[di]["n"]), "n_moving": kept[di]["n_moving"],
+                                  "sensors": {int(s): int(c) for s, c in
+                                              zip(*np.unique(p_sid[kept[di]["idx"]], return_counts=True))},
+                                  "xy": kept[di]["c"][:2].copy()}
+                            for di, tid in assign.items() if tid in shown}})
 
         if a_start <= t < a_end:
             counts.append(len(confirmed))
