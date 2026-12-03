@@ -3,13 +3,17 @@
 Callbacks are called through the Dash app's Flask test client, exactly as the browser calls
 them; LiveSource's real recorder handoff runs with fake serial links.
 """
+import contextlib
+import io
 import json
+import signal
 import tempfile
 import threading
 import time
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -342,15 +346,15 @@ class SettingsTest(unittest.TestCase):
             r = settings_call(cl, "cfg-window.value", 0.5)
             self.assertIn("(marked)", r["cfg-msg"]["children"])
             settings_call(cl, "cfg-minsens.value", 3)
-            settings_call(cl, "cfg-classify.value", ["on"])               # already on: no change, no mark
-            settings_call(cl, "cfg-classify.value", [])
+            settings_call(cl, "cfg-classify.value", [])                   # --sparse: already off, no mark
+            settings_call(cl, "cfg-classify.value", ["on"])
             settings_call(cl, "show-s.value", 1.0)                    # display only: not marked
             settings_call(cl, "cfg-mode.value", "classic")
             path = ctl.recorder.path
             ctl.stop()
             _, _, events = load_session(path)
             self.assertEqual([e[1] for e in events],
-                             ["settings window_s=0.5", "settings min_sensors=3", "settings classifier=off",
+                             ["settings window_s=0.5", "settings min_sensors=3", "settings classifier=on",
                               "settings mode=classic window_s=0 min_sensors=1"])
 
     def test_learning_progress(self):
@@ -453,6 +457,16 @@ class TrackingOptionsTest(unittest.TestCase):
         a = mock_args(["--xy-cluster", "--max-misses", "50", "--max-misses-still", "300"])
         self.assertEqual((a.xy_cluster, a.max_misses, a.max_misses_still), (True, 50, 300))
 
+    def test_sparse_turns_the_classifier_off(self):
+        classify = lambda argv: V.EngineConfig.from_args(mock_args(argv)).snapshot()["classify"]
+        self.assertTrue(classify([]))
+        self.assertFalse(classify(["--no-classify"]))
+        self.assertFalse(classify(["--sparse"]))
+        self.assertFalse(classify(["--sparse", "--no-classify"]))
+        src = V.MockSource()
+        self.assertIn("--sparse: classifier off", V.startup_banner(mock_args(["--sparse"]), src))
+        self.assertNotIn("classifier off", V.startup_banner(mock_args(), src))
+
     def test_engine_passes_options_to_every_tracker(self):
         src = V.MockSource()
         eng = V.Engine(src, 30.0, 0.4, 0.1)
@@ -499,6 +513,356 @@ class TrackingOptionsTest(unittest.TestCase):
     def test_xy_cluster_reaches_the_pipeline(self):
         self.assertEqual(max(self.run_engine()), 0)                  # 3-D: two 3-point groups
         self.assertEqual(self.run_engine(xy_cluster=True)[10:], [1] * 50)
+
+
+RECOMMENDED = dict(mode="classic", window_s=0.0, min_sensors=1, eps=0.6, vmove=0.1,
+                   classify=False, xy_cluster=True, max_misses=50)
+BASELINE = dict(mode="classic", window_s=0.0, min_sensors=1, eps=0.4, vmove=0.1,
+                classify=True, xy_cluster=False, max_misses=25)
+
+
+def subset(cfg, want):
+    return {k: cfg[k] for k in want}
+
+
+def preset_app(argv=(), source=None):
+    """The web app as main() builds it: parse_cli, EngineConfig.from_args, Engine, create_app."""
+    args = V.parse_cli(list(argv))
+    src = source or V.MockSource()
+    eng = V.Engine(src, 30.0, args.eps, args.vmove, config=V.EngineConfig.from_args(args),
+                   max_misses_still=args.max_misses_still)
+    return args, eng, V.create_app(src, eng, V.RecordingController(src), args, presets_dir="/nonexistent")
+
+
+class TrackingPresetTest(unittest.TestCase):
+    """Recommended / Original-Baseline / Custom tracking modes in the web app."""
+
+    def shown(self, r):
+        """(preset key, explanation, effective text, chip) the browser would show after a callback."""
+        return (r["trk-preset"]["value"], r["trk-explain"]["children"], r["trk-effective"]["children"],
+                r["preset-chip"]["children"])
+
+    def assert_ui_matches_engine(self, r, eng):
+        view = V.tracking_view(eng.config.snapshot(), eng.max_misses_still)
+        self.assertEqual(self.shown(r), (view["key"], view["about"], view["effective"], view["label"]))
+        c = eng.config.snapshot()
+        self.assertEqual((r["cfg-eps"]["value"], r["cfg-maxmiss"]["value"], r["cfg-xy"]["value"],
+                          r["cfg-classify"]["value"]),
+                         (c["eps"], c["max_misses"], ["on"] if c["xy_cluster"] else [],
+                          ["on"] if c["classify"] else []))
+        self.assertEqual(r["preset-chip"]["className"], V.TRACKING_PRESETS[view["key"]]["chip"])
+
+    # ---- defaults --------------------------------------------------------------
+    def test_recommended_is_the_web_app_default(self):
+        args, eng, app = preset_app()
+        self.assertEqual(args.tracking_start, "recommended")
+        self.assertEqual(subset(eng.config.snapshot(), RECOMMENDED), RECOMMENDED)
+        self.assertEqual((args.xy_cluster, args.eps, args.max_misses, args.no_classify, args.sparse),
+                         (True, 0.6, 50, True, False))
+        self.assertEqual((eng.xy_cluster, eng.tracker.max_misses, eng.max_misses_still), (True, 50, None))
+        self.assertEqual(V.DEFAULT_TRACKING_PRESET, "recommended")
+        self.assertEqual(app.layout["trk-preset"].value, "recommended")
+        self.assertEqual(app.layout["preset-chip"].children, "Recommended Tracking")
+        eff = app.layout["trk-effective"].children
+        for part in ("XY clustering", "eps 0.6 m", "max misses 50", "classifier off"):
+            self.assertIn(part, eff)
+        self.assertEqual(app.layout["trk-explain"].children, V.TRACKING_PRESETS["recommended"]["about"])
+        self.assertEqual([o["label"] for o in app.layout["trk-preset"].options],
+                         ["Recommended Tracking", "Original / Baseline Tracking", "Custom / Advanced"])
+        self.assertEqual(app.layout["cfg-xy"].value, ["on"])
+        self.assertEqual(app.layout["cfg-maxmiss"].value, 50)
+        self.assertEqual(app.layout["cfg-classify"].value, [])
+        self.assertEqual(Client(app).c.get("/").status_code, 200)
+
+    def test_main_starts_the_web_app_with_recommended_tracking(self):
+        seen = {}
+        real_create = V.create_app
+
+        def spy(source, engine, rec_ctl, args, **kw):
+            seen["engine"] = engine
+            seen["app"] = real_create(source, engine, rec_ctl, args, **kw)
+            return seen["app"]
+
+        saved = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+        out = io.StringIO()
+        try:
+            with mock.patch.object(V, "create_app", spy), mock.patch.object(V.Dash, "run", lambda *a, **k: None), \
+                    contextlib.redirect_stdout(out):
+                V.main([])
+        finally:
+            for s, h in saved.items():
+                signal.signal(s, h)
+        self.assertEqual(subset(seen["engine"].config.snapshot(), RECOMMENDED), RECOMMENDED)
+        self.assertEqual(seen["app"].layout["trk-preset"].value, "recommended")
+        self.assertIn("Tracking: Recommended Tracking (default)", out.getvalue())
+
+    def test_baseline_values_are_the_old_defaults(self):
+        old = V.EngineConfig.from_args(V.build_parser().parse_args([])).snapshot()
+        self.assertEqual(subset(old, BASELINE), BASELINE)
+        self.assertEqual(V.TRACKING_PRESETS["baseline"]["values"], BASELINE)
+        self.assertEqual(V.TRACKING_PRESETS["recommended"]["values"], RECOMMENDED)
+        args, eng, app = preset_app(["--tracking-preset", "baseline"])
+        self.assertEqual(args.tracking_start, "baseline")
+        self.assertEqual(eng.config.snapshot(), V.EngineConfig.from_args(V.build_parser().parse_args([])).snapshot())
+        self.assertEqual((eng.xy_cluster, eng.tracker.max_misses), (False, 25))
+        self.assertEqual(app.layout["preset-chip"].children, "Original / Baseline Tracking")
+
+    # ---- the command line stays explicit -------------------------------------------
+    def test_explicit_cli_options_are_used_exactly_as_typed(self):
+        cases = [["--no-classify"], ["--eps", "0.5"], ["--xy-cluster"], ["--max-misses", "30"],
+                 ["--max-misses-still", "9"], ["--sparse"], ["--sparse", "--no-classify"], ["--window-s", "0.5"],
+                 ["--vmove", "0.2"], ["--model", "m.json"], ["--ep", "0.5"],
+                 ["--live", "s.json", "--freerun", "--no-classify", "--record", "--room", "lab"]]   # the A/B flags
+        for argv in cases:
+            legacy = V.build_parser().parse_args(argv)
+            args = V.parse_cli(argv)
+            self.assertEqual(args.tracking_start, "command-line", argv)
+            self.assertEqual(vars(args).keys() - {"tracking_start"}, vars(legacy).keys(), argv)
+            for k, v in vars(legacy).items():
+                self.assertEqual(getattr(args, k), v, (argv, k))
+            self.assertEqual(V.EngineConfig.from_args(args).snapshot(), V.EngineConfig.from_args(legacy).snapshot())
+
+    def test_frozen_holdout_flags_are_recommended_and_unrelated_flags_do_not_count(self):
+        frozen = ["--live", "sensors.mac.json", "--freerun", "--no-classify", "--record", "--room", "lab",
+                  "--xy-cluster", "--eps", "0.6", "--max-misses", "50"]
+        args = V.parse_cli(frozen)
+        self.assertEqual(args.tracking_start, "command-line")
+        cfg = V.EngineConfig.from_args(args).snapshot()
+        self.assertEqual(V.active_tracking_preset(cfg, args.max_misses_still), "recommended")
+        self.assertEqual(subset(cfg, RECOMMENDED), RECOMMENDED)
+        self.assertEqual(V.explicit_tracking_options(["--live", "s.json", "--freerun", "--port", "9", "--record",
+                                                      "--learn", "5", "--scenario", "walk"]), [])
+        self.assertEqual(V.parse_cli(["--port", "9", "--record", "--room", "lab"]).tracking_start, "recommended")
+
+    def test_tracking_preset_option_cannot_mix_with_explicit_options(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            V.parse_cli(["--tracking-preset", "recommended", "--eps", "0.5"])
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            V.parse_cli(["--tracking-preset", "custom"])
+
+    def test_cli_defaults_of_the_parser_are_unchanged(self):
+        a = V.build_parser().parse_args([])
+        self.assertEqual((a.xy_cluster, a.eps, a.max_misses, a.max_misses_still, a.no_classify, a.sparse),
+                         (False, 0.4, 25, None, False, False))
+        self.assertTrue(V.EngineConfig.from_args(a).snapshot()["classify"])
+        eng = V.Engine(V.MockSource(), 30.0, 0.4, 0.1)                 # direct construction: as before
+        want = dict(BASELINE, window_s=0.5)                            # (Engine's own window default)
+        self.assertEqual(subset(eng.config.snapshot(), want), want)
+
+    def test_banner_names_the_tracking_mode(self):
+        src = V.MockSource()
+        self.assertIn("Tracking: Recommended Tracking (default)", V.startup_banner(V.parse_cli([]), src))
+        self.assertIn("classifier off", V.startup_banner(V.parse_cli([]), src))
+        self.assertIn("Tracking: Original / Baseline Tracking (--tracking-preset)",
+                      V.startup_banner(V.parse_cli(["--tracking-preset", "baseline"]), src))
+        b = V.startup_banner(V.parse_cli(["--no-classify"]), src)
+        self.assertIn("Tracking: Custom / Advanced (command-line tracking options)", b)
+        self.assertNotIn("Tracking:", V.startup_banner(mock_args(), src))      # plain parse: no preset line
+
+    # ---- switching in the UI -----------------------------------------------------------
+    def test_switching_presets_changes_every_setting_and_the_ui_matches_the_engine(self):
+        args, eng, app = preset_app()
+        cl = Client(app)
+        r = cl.call("cfg-msg.children", {"trk-preset.value": "baseline"})
+        self.assertEqual(subset(eng.config.snapshot(), BASELINE), BASELINE)
+        self.assertEqual(self.shown(r)[0], "baseline")
+        self.assertEqual(r["preset-chip"]["children"], "Original / Baseline Tracking")
+        self.assertEqual(r["trk-explain"]["children"], V.TRACKING_PRESETS["baseline"]["about"])
+        self.assertEqual((r["cfg-xy"]["value"], r["cfg-maxmiss"]["value"], r["cfg-eps"]["value"],
+                          r["cfg-classify"]["value"]), ([], 25, 0.4, ["on"]))
+        self.assertIn("Original / Baseline Tracking applied", r["cfg-msg"]["children"])
+        self.assert_ui_matches_engine(r, eng)
+        r = cl.call("cfg-msg.children", {"trk-preset.value": "recommended"})
+        self.assertEqual(subset(eng.config.snapshot(), RECOMMENDED), RECOMMENDED)
+        self.assertEqual((r["cfg-xy"]["value"], r["cfg-maxmiss"]["value"], r["cfg-eps"]["value"],
+                          r["cfg-classify"]["value"]), (["on"], 50, 0.6, []))
+        self.assert_ui_matches_engine(r, eng)
+        r = cl.call("cfg-msg.children", {"trk-preset.value": "recommended"})      # already active: no change
+        self.assertIn("Recommended Tracking applied", r["cfg-msg"]["children"])
+        self.assert_ui_matches_engine(r, eng)
+
+    def test_a_preset_overrides_every_other_setting(self):
+        """From a messy state (sparse mode, pooled window, 2 sensors, other vmove) both presets give
+        exactly their own values."""
+        args, eng, app = preset_app()
+        cl = Client(app)
+        settings_call(cl, "cfg-mode.value", "sparse")
+        settings_call(cl, "cfg-minsens.value", 3)
+        settings_call(cl, "cfg-vmove.value", 0.4)
+        settings_call(cl, "cfg-classify.value", ["on"])
+        for key, want in (("recommended", RECOMMENDED), ("baseline", BASELINE)):
+            settings_call(cl, "cfg-mode.value", "sparse")
+            settings_call(cl, "cfg-vmove.value", 0.4)
+            r = cl.call("cfg-msg.children", {"trk-preset.value": key})
+            self.assertEqual(subset(eng.config.snapshot(), V.EngineConfig.PROCESSING), want)
+            self.assertEqual(r["show-tracks"]["value"], ["on"])             # back in classic mode
+            self.assert_ui_matches_engine(r, eng)
+
+    def test_editing_a_setting_makes_the_mode_custom_and_back(self):
+        args, eng, app = preset_app()
+        cl = Client(app)
+        r = settings_call(cl, "cfg-eps.value", 0.7)
+        self.assertEqual(self.shown(r)[0], "custom")
+        self.assertEqual(r["preset-chip"]["children"], "Custom / Advanced")
+        self.assertEqual(r["trk-explain"]["children"], V.TRACKING_PRESETS["custom"]["about"])
+        self.assertIn("eps 0.7 m", r["trk-effective"]["children"])
+        self.assert_ui_matches_engine(r, eng)
+        r = settings_call(cl, "cfg-maxmiss.value", 80)
+        self.assertEqual((eng.config.snapshot()["max_misses"], self.shown(r)[0]), (80, "custom"))
+        r = settings_call(cl, "cfg-xy.value", [])
+        self.assertFalse(eng.config.snapshot()["xy_cluster"])
+        settings_call(cl, "cfg-eps.value", 0.6)
+        settings_call(cl, "cfg-maxmiss.value", 50)
+        r = settings_call(cl, "cfg-xy.value", ["on"])
+        self.assertEqual(self.shown(r)[0], "recommended")                  # equals the preset again
+        self.assert_ui_matches_engine(r, eng)
+        r = cl.call("cfg-msg.children", {"trk-preset.value": "custom"})   # picked by hand: nothing changes
+        self.assertEqual(subset(eng.config.snapshot(), RECOMMENDED), RECOMMENDED)
+        self.assertEqual((self.shown(r)[0], r["preset-chip"]["children"]), ("custom", "Custom / Advanced"))
+        self.assertIn("eps 0.6 m", r["trk-effective"]["children"])
+        r = settings_call(cl, "cfg-reset.n_clicks", 1)                     # defaults = how the app started
+        self.assertEqual(self.shown(r)[0], "recommended")
+        self.assert_ui_matches_engine(r, eng)
+
+    def test_a_command_line_still_limit_always_shows_custom(self):
+        args, eng, app = preset_app(["--xy-cluster", "--eps", "0.6", "--max-misses", "50", "--no-classify",
+                                     "--max-misses-still", "300"])
+        self.assertEqual(app.layout["preset-chip"].children, "Custom / Advanced")
+        self.assertIn("--max-misses-still", app.layout["trk-effective"].children)
+        r = Client(app).call("cfg-msg.children", {"trk-preset.value": "recommended"})
+        self.assertEqual(self.shown(r)[0], "custom")          # the still limit is fixed for the run
+        self.assert_ui_matches_engine(r, eng)
+
+    def test_new_settings_are_validated_labelled_and_marked(self):
+        cfg = V.EngineConfig()
+        self.assertEqual(cfg.update(max_misses=9999, xy_cluster=1), {"max_misses": 500, "xy_cluster": True})
+        self.assertEqual(cfg.update(max_misses="x"), {})
+        self.assertEqual(V.settings_label({"xy_cluster": True, "max_misses": 50}),
+                         "settings xy_cluster=on max_misses=50")
+        with tempfile.TemporaryDirectory() as tmp:
+            src = fake_live_source()
+            args = V.parse_cli([])
+            eng = V.Engine(src, 1.0, 0.6, 0.1, config=V.EngineConfig.from_args(args))
+            ctl = V.RecordingController(src, root=tmp)
+            cl = Client(V.create_app(src, eng, ctl, args, presets_dir=tmp))
+            cl.action("rec-start", scenario="walk", people="raghav", room="lab")
+            r = cl.call("cfg-msg.children", {"trk-preset.value": "baseline"})
+            self.assertIn("(marked)", r["cfg-msg"]["children"])
+            self.assertIn("xy_cluster=off", r["cfg-msg"]["children"])
+            cl.action("rec-stop")
+            cl.action("rec-stop")
+            _, _, events = load_session(ctl.last_path)
+            self.assertTrue(any(e[1].startswith("settings") and "max_misses=25" in e[1] for e in events))
+
+    def test_engine_applies_a_live_preset_switch_from_the_very_next_tick(self):
+        """Points that only cluster in xy: no tracks under Baseline, a track under Recommended."""
+        clock = types.SimpleNamespace(t=9500.0)
+        real_time = V.time
+        V.time = types.SimpleNamespace(time=lambda: clock.t, strftime=real_time.strftime,
+                                       localtime=real_time.localtime)
+        rng, log = np.random.default_rng(5), []                 # (tick, tracks, tracker.max_misses)
+        try:
+            mock_src = V.MockSource()
+
+            class Replay:
+                live, sensors, label = False, mock_src.sensors, "test"
+
+                def background_points(self):
+                    return np.empty((0, 3))
+
+                def next_frame(self):
+                    k = len(log)
+                    if eng.state.get("history") is not None:
+                        log.append((k, len(eng.state["tracks"]), eng.tracker.max_misses))
+                    if k == 20:
+                        cl.call("cfg-msg.children", {"trk-preset.value": "recommended"})
+                    if k == 40:
+                        cl.call("cfg-msg.children", {"trk-preset.value": "baseline"})
+                    if k >= 80:
+                        eng.halt.set()
+                    clock.t += 0.1
+                    xyz = np.column_stack([rng.normal(0.5, 0.05, (6, 2)), np.resize([0.4, 1.4], 6)])
+                    return {"xyz": xyz, "vel": np.full(6, 0.5), "snr": np.full(6, 20.0),
+                            "sid": np.arange(6) % 3, "frames": []}
+
+            args = V.parse_cli(["--tracking-preset", "baseline", "--learn", "30"])
+            eng = V.Engine(Replay(), 30.0, args.eps, args.vmove, config=V.EngineConfig.from_args(args))
+            cl = Client(V.create_app(Replay(), eng, V.RecordingController(Replay()), args, presets_dir="/nonexistent"))
+            eng.run()
+        finally:
+            V.time = real_time
+        by_tick = {k: (n, m) for k, n, m in log}
+        self.assertEqual(max(n for k, (n, m) in by_tick.items() if k <= 20), 0)      # Baseline: nothing clusters
+        self.assertTrue(all(m == 25 for k, (n, m) in by_tick.items() if k <= 20))
+        self.assertEqual(by_tick[21][1], 50)                                         # next tick: 50 misses
+        self.assertTrue(all(n == 1 for k, (n, m) in by_tick.items() if 30 <= k <= 40))
+        self.assertTrue(all(m == 50 for k, (n, m) in by_tick.items() if 21 <= k <= 40))
+        self.assertEqual(by_tick[41][1], 25)                                         # back to Baseline
+        self.assertEqual(by_tick[len(log) - 1][0], 0)                                # its track timed out
+
+    def test_a_legacy_preset_loads_the_same_whatever_mode_was_active(self):
+        """Presets saved before xy_cluster / max_misses existed: the two missing fields get the
+        documented legacy defaults (off, 25), never the previous mode's values."""
+        legacy = dict(mode="classic", window_s=0.0, min_sensors=1, eps=0.8, vmove=0.3, classify=False, show_s=0.5)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "old_wide.json").write_text(json.dumps(legacy, indent=2) + "\n")
+            results = {}
+            for start in ("recommended", "baseline", "custom"):
+                args = V.parse_cli(["--tracking-preset", start] if start != "custom" else ["--eps", "0.7", "--xy-cluster"])
+                src = V.MockSource()
+                eng = V.Engine(src, 30.0, args.eps, args.vmove, config=V.EngineConfig.from_args(args))
+                cl = Client(V.create_app(src, eng, V.RecordingController(src), args, presets_dir=tmp))
+                r = settings_call(cl, "cfg-load.n_clicks", 1, preset="old_wide")
+                results[start] = eng.config.snapshot()
+                c = results[start]
+                self.assertEqual((c["xy_cluster"], c["max_misses"], c["eps"], c["vmove"], c["classify"]),
+                                 (False, 25, 0.8, 0.3, False), start)
+                self.assertEqual(self.shown(r)[0], "custom", start)
+                self.assertEqual(r["preset-chip"]["children"], "Custom / Advanced")
+                self.assertIn("older preset", r["cfg-msg"]["children"])
+                self.assertIn("xy_cluster=off, max_misses=25 assumed", r["cfg-msg"]["children"])
+                eff = r["trk-effective"]["children"]
+                for part in ("XYZ clustering", "eps 0.8 m", "max misses 25", "classifier off"):
+                    self.assertIn(part, eff, (start, eff))
+                self.assertEqual((r["cfg-xy"]["value"], r["cfg-maxmiss"]["value"]), ([], 25))
+                self.assert_ui_matches_engine(r, eng)
+            self.assertEqual(results["recommended"], results["baseline"])
+            self.assertEqual(results["recommended"], results["custom"])
+        self.assertEqual(V.LEGACY_PRESET_DEFAULTS, {"xy_cluster": False, "max_misses": 25})
+
+    def test_new_format_presets_keep_their_own_tracking_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            args, eng, app = preset_app(["--tracking-preset", "baseline"])
+            app = V.create_app(V.MockSource(), eng, V.RecordingController(V.MockSource()), args, presets_dir=tmp)
+            cl = Client(app)
+            cl.call("cfg-msg.children", {"trk-preset.value": "recommended"})
+            cl.call("cfg-preset-msg.children", {"cfg-save.n_clicks": 1}, {"cfg-preset-name.value": "rec_copy"})
+            saved = json.loads((Path(tmp) / "rec_copy.json").read_text())
+            self.assertEqual((saved["xy_cluster"], saved["max_misses"]), (True, 50))
+            cl.call("cfg-msg.children", {"trk-preset.value": "baseline"})
+            r = settings_call(cl, "cfg-load.n_clicks", 1, preset="rec_copy")
+            self.assertEqual(subset(eng.config.snapshot(), RECOMMENDED), RECOMMENDED)
+            self.assertNotIn("older preset", r["cfg-msg"]["children"])
+            self.assertEqual(self.shown(r)[0], "recommended")                # equal to the preset by value
+            self.assert_ui_matches_engine(r, eng)
+            values, legacy = V.load_preset(tmp, "rec_copy")
+            self.assertFalse(legacy)
+
+    def test_the_wording_users_see(self):
+        rec, base, cust = (V.TRACKING_PRESETS[k] for k in ("recommended", "baseline", "custom"))
+        self.assertEqual((rec["label"], base["label"], cust["label"]),
+                         ("Recommended Tracking", "Original / Baseline Tracking", "Custom / Advanced"))
+        for phrase in ("Current recommended configuration from our rig-v2 testing", "XY clustering",
+                       "larger clustering radius", "track persistence", "The classifier filter is off",
+                       "duplicate tracks for one person"):
+            self.assertIn(phrase, rec["about"])
+        self.assertNotIn("Best-performing", rec["about"])
+        for phrase in ("before the sparse-human tracking improvements", "comparison and debugging",
+                       "often failed to create tracks from the sparse human point clouds"):
+            self.assertIn(phrase, base["about"])
+        self.assertNotIn("broken", base["about"].lower())
+        for phrase in ("Manually adjust clustering and tracker parameters", "no longer using the validated recommended preset"):
+            self.assertIn(phrase, cust["about"])
 
 
 class MockModeUnchangedTest(unittest.TestCase):
