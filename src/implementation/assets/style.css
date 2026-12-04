@@ -1,49 +1,98 @@
-/* Radar Array: warm light, editorial. Loaded automatically by Dash from assets/.
-   System fonts only. The Plotly colours in radar_dash_viewer.py (COL, SENSOR_COLORS, TRACK_COLORS)
-   use the same tokens. Callbacks set some class names (presence yes/no/learning, chip ok/danger/hidden,
-   dot ok/stale/idle, cell yes/no/learn, view-pane hidden, views both/single, rec-badge on/off,
-   btn go/done/armed, mark-go/done/other, alert-strip hidden): keep those selectors. */
+/* Radar Array: warm, editorial, two themes. Loaded automatically by Dash from assets/. System fonts only.
+   Colours live ONLY in the tokens below: :root is the light theme (the default); the dark block overrides the
+   same names. Components use var(--name) and never a literal colour. The Plotly colours in
+   radar_dash_viewer.py (COL / DARK_COL, SENSOR_COLORS, TRACK_COLORS) repeat these values; a test keeps them in step.
+   Callbacks set some class names (presence yes/no/learning, chip ok/danger/hidden, dot ok/stale/idle,
+   cell yes/no/learn, view-pane hidden, views both/single, rec-badge on/off, btn go/done/armed,
+   mark-go/done/other, alert-strip hidden, theme-light/theme-dark on .app): keep those selectors. */
 :root {
-  --canvas: #F3F0E8;
-  --surface: #FFFDF8;
-  --ink: #181818;
+  --bg: #F3F0E8;               /* page */
+  --surface: #FFFDF8;          /* plot panes, inputs */
+  --surface-2: #ECE8DD;        /* disabled fills */
+  --text: #181818;
   --muted: #6C6A63;
-  --hairline: #D7D2C7;
-  --line-strong: #C9C3B5;      /* inputs, plot grid */
+  --border: #D7D2C7;           /* decorative hairlines */
+  --border-strong: #C9C3B5;    /* inputs, plot grid */
   --accent: #FF5A36;           /* vivid: selection underline, learning, armed buttons */
-  --accent-text: #D63A17;      /* accent as small text (4.6:1 on surface) */
-  --live: #D7FF43;             /* live / active fill. Never text or a thin line on light. */
+  --accent-text: #D63A17;      /* accent as small text */
+  --live: #D7FF43;             /* live / active fill. Always carries --on-live text, never used as text. */
+  --on-live: #181818;
+  --on-accent: #181818;
   --cool: #315CFF;             /* focus ring only */
   --ok: #2E7D32;
   --danger: #C62828;
-  --s1: #B45F06;
+  --on-danger: #FFFFFF;
+  --s1: #B45F06;               /* sensors S1, S2, S3 */
   --s2: #0072B2;
   --s3: #A8467F;
+  --cell-none: #EEEAE0;        /* history strip: no data / quiet */
+  --cell-no: #E2DDD0;
+  --hover-fill: rgba(24, 24, 24, 0.06);
+  --select-fill: rgba(255, 90, 54, 0.18);
+  --track-fill: rgba(24, 24, 24, 0.10);
+  --shade: rgba(24, 24, 24, 0.08);
+  --shade-strong: rgba(24, 24, 24, 0.18);
+  --disabled-text: #A19E94;
+  color-scheme: light;
   --radius: 10px;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
-  /* Dash 4 component theme (dropdowns, sliders, tooltips) */
-  --Dash-Fill-Interactive-Strong: var(--ink);
-  --Dash-Fill-Interactive-Weak: rgba(24, 24, 24, 0.10);
+  /* Dash 4 component theme (dropdowns, sliders, tooltips) follows the tokens */
+  --Dash-Fill-Interactive-Strong: var(--text);
+  --Dash-Fill-Interactive-Weak: var(--track-fill);
   --Dash-Fill-Inverse-Strong: var(--surface);
-  --Dash-Fill-Primary-Active: rgba(255, 90, 54, 0.18);
-  --Dash-Fill-Primary-Hover: rgba(24, 24, 24, 0.06);
-  --Dash-Fill-Disabled: #ECE8DD;
-  --Dash-Text-Strong: var(--ink);
-  --Dash-Text-Primary: var(--ink);
+  --Dash-Fill-Primary-Active: var(--select-fill);
+  --Dash-Fill-Primary-Hover: var(--hover-fill);
+  --Dash-Fill-Disabled: var(--surface-2);
+  --Dash-Text-Strong: var(--text);
+  --Dash-Text-Primary: var(--text);
   --Dash-Text-Weak: var(--muted);
-  --Dash-Text-Disabled: #A19E94;
-  --Dash-Stroke-Strong: var(--line-strong);
-  --Dash-Stroke-Weak: var(--hairline);
-  --Dash-Shading-Weak: rgba(24, 24, 24, 0.08);
-  --Dash-Shading-Strong: rgba(24, 24, 24, 0.18);
+  --Dash-Text-Disabled: var(--disabled-text);
+  --Dash-Stroke-Strong: var(--border-strong);
+  --Dash-Stroke-Weak: var(--border);
+  --Dash-Shading-Weak: var(--shade);
+  --Dash-Shading-Strong: var(--shade-strong);
   --Dash-Tooltip-Background-Color: var(--surface);
-  --Dash-Tooltip-Border-Color: var(--line-strong);
+  --Dash-Tooltip-Border-Color: var(--border-strong);
+}
+
+/* Dark: the same names, night values. The first selector is the app's theme class; the second is the pre-paint
+   mark (see THEME_BOOT_SCRIPT) that holds until the app sets its own class, so a stored dark choice never flashes light. */
+:root:has(.app.theme-dark),
+:root.boot-dark:not(:has(.app.theme-light)) {
+  --bg: #141412;
+  --surface: #1C1C19;
+  --surface-2: #24241F;
+  --text: #F4F0E7;
+  --muted: #AAA59A;
+  --border: #373630;
+  --border-strong: #4A4840;
+  --accent: #FF6840;
+  --accent-text: #FF6840;
+  --live: #D7FF43;
+  --on-live: #141412;
+  --on-accent: #141412;
+  --cool: #8FA8FF;
+  --ok: #7BC47F;
+  --danger: #FF5B5B;
+  --on-danger: #141412;
+  --s1: #F0A23A;
+  --s2: #58A6E7;
+  --s3: #D678AB;
+  --cell-none: #24241F;
+  --cell-no: #2F2E29;
+  --hover-fill: rgba(244, 240, 231, 0.07);
+  --select-fill: rgba(255, 104, 64, 0.22);
+  --track-fill: rgba(244, 240, 231, 0.14);
+  --shade: rgba(0, 0, 0, 0.35);
+  --shade-strong: rgba(0, 0, 0, 0.55);
+  --disabled-text: #6F6B62;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.4; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.4; }
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 .hidden { display: none !important; }
@@ -55,7 +104,7 @@ html, body { margin: 0; background: var(--canvas); color: var(--ink); font-famil
 .app { min-height: 100vh; }
 .header {
   display: flex; align-items: center; gap: 28px; flex-wrap: wrap;
-  padding: 16px 40px; border-bottom: 1px solid var(--hairline);
+  padding: 16px 40px; border-bottom: 1px solid var(--border);
 }
 .app:has(.rec-badge.on) .header { box-shadow: inset 0 -4px 0 var(--danger); }
 .brand { display: flex; align-items: baseline; gap: 14px; }
@@ -63,17 +112,23 @@ html, body { margin: 0; background: var(--canvas); color: var(--ink); font-famil
 .brand .sub { color: var(--muted); font-size: 14px; }
 .spacer { flex: 1; }
 .source { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
-.source::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--ink); }
+.source::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--text); }
 .source.live::before { background: var(--live); }
 .clock { font-family: var(--mono); font-size: 14px; color: var(--muted); }
-.rec-badge.on { background: var(--danger); color: #fff; font-weight: 700; padding: 4px 12px; border-radius: 4px; white-space: nowrap; }
+.theme-toggle {
+  appearance: none; background: transparent; border: 0; padding: 4px 0; font: inherit; font-size: 14px;
+  font-weight: 600; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+}
+.theme-toggle::before { content: ""; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; box-shadow: inset -5.5px 0 0 currentColor; }
+.theme-toggle:hover { color: var(--text); }
+.rec-badge.on { background: var(--danger); color: var(--on-danger); font-weight: 700; padding: 4px 12px; border-radius: 4px; white-space: nowrap; }
 .rec-badge.off { display: none; }
 
 /* plain status text, set by callbacks */
-.chip { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.chip { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; }
 .chip.ok { color: var(--ok); }
 .chip.danger { color: var(--danger); }
-.alert-strip { padding: 12px 40px; background: var(--danger); color: #fff; font-weight: 700; font-size: 16px; }
+.alert-strip { padding: 12px 40px; background: var(--danger); color: var(--on-danger); font-weight: 700; font-size: 16px; }
 
 /* ---------- page ---------- */
 .page { max-width: 1480px; margin: 0 auto; padding: 0 40px 64px; }
@@ -82,21 +137,21 @@ html, body { margin: 0; background: var(--canvas); color: var(--ink); font-famil
 .card { }                                   /* callbacks add this class; no box by default */
 
 /* primary status */
-.band { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 40px; padding: 36px 0 28px; border-bottom: 1px solid var(--hairline); }
+.band { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 40px; padding: 36px 0 28px; border-bottom: 1px solid var(--border); }
 .presence .value {
   display: inline-block; padding: 0 0.12em; margin-left: -0.12em;
   font-size: clamp(38px, 5.4vw, 80px); font-weight: 800; line-height: 1.05; letter-spacing: -0.025em;
 }
-.presence.yes .value { background: var(--live); color: var(--ink); }
+.presence.yes .value { background: var(--live); color: var(--on-live); }
 .presence.no .value { color: var(--muted); }
 .presence.learning .value { box-shadow: inset 0 -0.14em 0 var(--accent); }
-.presence .sub { margin-top: 12px; font-size: 17px; color: var(--ink); min-height: 24px; }
-.progress { height: 4px; background: var(--hairline); margin-top: 14px; max-width: 520px; display: none; }
+.presence .sub { margin-top: 12px; font-size: 17px; color: var(--text); min-height: 24px; }
+.progress { height: 4px; background: var(--border); margin-top: 14px; max-width: 520px; display: none; }
 .presence.learning .progress { display: block; }
 .progress-bar { height: 100%; width: 0; background: var(--accent); transition: width 0.15s linear; }
 .meta { display: grid; gap: 10px; min-width: 260px; }
 .meta-row { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; }
-.meta .chip.live { background: var(--live); padding: 0 6px; margin-right: -6px; }
+.meta .chip.live { background: var(--live); color: var(--on-live); padding: 0 6px; margin-right: -6px; }
 .meta .chip.sparse { box-shadow: inset 0 -3px 0 var(--accent); }
 
 /* hero + sensor rail */
@@ -109,26 +164,29 @@ html, body { margin: 0; background: var(--canvas); color: var(--ink); font-famil
 .views { display: grid; gap: 16px; margin-top: 14px; }
 .views.both { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .views.single { grid-template-columns: minmax(0, 1fr); }
-.view-pane { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 10px; min-width: 0; }
+.view-pane { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; min-width: 0; }
 .view-pane.hidden { display: none; }
 .view-pane .title { color: var(--muted); font-size: 13px; padding: 2px 6px 0; }
 .view-graph { height: clamp(440px, calc(100vh - 340px), 780px); }
 .modebar, .modebar-group { background: transparent !important; }
 .modebar-btn path { fill: var(--muted) !important; }
-.modebar-btn:hover path, .modebar-btn.active path { fill: var(--ink) !important; }
+.modebar-btn:hover path, .modebar-btn.active path { fill: var(--text) !important; }
 .stats { margin-top: 10px; font-family: var(--mono); font-size: 12px; color: var(--muted); min-height: 16px; }
 
-.rail .sensor-row { padding: 14px 0; border-top: 1px solid var(--hairline); }
+.rail .sensor-row { padding: 14px 0; border-top: 1px solid var(--border); }
 .rail .sensor-row:first-of-type { border-top: 0; padding-top: 0; }
 .sensor-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .swatch { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+.swatch.s1 { background: var(--s1); }
+.swatch.s2 { background: var(--s2); }
+.swatch.s3 { background: var(--s3); }
 .sensor-name { font-weight: 700; font-size: 16px; }
 .sensor-state { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .sensor-nums { margin-left: auto; white-space: nowrap; font-size: 13px; }
-.sensor-nums .v { font-size: 15px; color: var(--ink); }
+.sensor-nums .v { font-size: 15px; color: var(--text); }
 .sensor-nums .k { margin-right: 8px; }
-.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1.5px solid var(--line-strong); background: transparent; }
-.dot.ok { background: var(--live); border-color: var(--ink); }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1.5px solid var(--border-strong); background: transparent; }
+.dot.ok { background: var(--live); border-color: var(--on-live); }
 .dot.stale { background: var(--danger); border-color: var(--danger); }
 .dot.idle { background: transparent; border-color: var(--muted); }
 .sensor-sub { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
@@ -138,27 +196,27 @@ html, body { margin: 0; background: var(--canvas); color: var(--ink); font-famil
 /* history */
 .history { padding: 28px 0 8px; }
 .timeline { display: grid; grid-template-columns: repeat(60, minmax(0, 1fr)); gap: 2px; }
-.cell { height: 16px; background: #EEEAE0; }
-.cell.yes { background: var(--ink); }
-.cell.no { background: #E2DDD0; }
+.cell { height: 16px; background: var(--cell-none); }
+.cell.yes { background: var(--text); }
+.cell.no { background: var(--cell-no); }
 .cell.learn { background: var(--accent); }
 .timeline-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 4px; }
 
 /* tracking */
-.tracking { padding: 28px 0 24px; border-top: 1px solid var(--hairline); margin-top: 28px; }
-.tabs { display: flex; gap: 32px; flex-wrap: wrap; border-bottom: 1px solid var(--hairline); }
+.tracking { padding: 28px 0 24px; border-top: 1px solid var(--border); margin-top: 28px; }
+.tabs { display: flex; gap: 32px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
 .tabs label {
   padding: 8px 0 10px; margin-bottom: -1px; border-bottom: 3px solid transparent;
   font-size: 17px; font-weight: 600; color: var(--muted); cursor: pointer;
 }
 .tabs input { display: none; }
-.tabs label:hover { color: var(--ink); }
-.tabs label:has(input:checked) { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs label:hover { color: var(--text); }
+.tabs label:has(input:checked) { color: var(--text); border-bottom-color: var(--accent); }
 .explain { max-width: 70ch; margin-top: 16px; font-size: 16px; line-height: 1.55; }
 .technical { margin-top: 8px; font-family: var(--mono); font-size: 12px; color: var(--muted); line-height: 1.6; }
 
 /* collapsible blocks */
-.disclosure { border-top: 1px solid var(--hairline); padding: 18px 0; }
+.disclosure { border-top: 1px solid var(--border); padding: 18px 0; }
 .disclosure > summary { display: flex; justify-content: space-between; align-items: center; margin: 0; cursor: pointer; list-style: none; }
 .disclosure > summary::-webkit-details-marker { display: none; }
 .disclosure > summary::after { content: "+"; font-size: 26px; font-weight: 400; line-height: 1; }
@@ -175,33 +233,34 @@ html, body { margin: 0; background: var(--canvas); color: var(--ink); font-famil
 .field { margin-top: 12px; }
 .field > label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
 .field.grow { flex: 1; min-width: 0; }
-.divider { height: 1px; background: var(--hairline); margin: 14px 0 2px; }
+.divider { height: 1px; background: var(--border); margin: 14px 0 2px; }
 .btn {
-  appearance: none; border: 1px solid var(--ink); background: transparent; color: var(--ink);
+  appearance: none; border: 1px solid var(--text); background: transparent; color: var(--text);
   border-radius: 8px; padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer;
 }
-.btn:hover:not(:disabled) { background: var(--ink); color: var(--surface); }
+.btn:hover:not(:disabled) { background: var(--text); color: var(--surface); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .btn.small { padding: 3px 10px; font-size: 13px; }
 .btn.big { font-size: 16px; padding: 10px 18px; flex: 1; }
 .btn.seg { flex: 1; }
-.btn.go { background: var(--live); }
-.btn.go:hover:not(:disabled) { background: var(--ink); color: var(--live); }
+.btn.go { background: var(--live); color: var(--on-live); }
+.btn.go:hover:not(:disabled) { background: var(--text); color: var(--bg); }
 .btn.done { border-color: var(--danger); color: var(--danger); }
-.btn.done:hover:not(:disabled) { background: var(--danger); color: #fff; }
-.btn.armed { background: var(--accent); border-color: var(--ink); color: var(--ink); }
+.btn.done:hover:not(:disabled) { background: var(--danger); color: var(--on-danger); }
+.btn.armed { background: var(--accent); border-color: var(--text); color: var(--on-accent); }
 /* dcc.Input renders <div class="text-input"><input></div>: the wrapper is the box */
-.text-input { display: flex; flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; }
-.text-input:focus-within { border-color: var(--ink); }
-.text-input input { flex: 1; width: 100%; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; padding: 7px 10px; outline: none; }
+.text-input { display: flex; flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; }
+.text-input:focus-within { border-color: var(--text); }
+.text-input input { flex: 1; width: 100%; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; padding: 7px 10px; outline: none; }
+.text-input input::placeholder { color: var(--muted); opacity: 0.8; }
 .text-input input:disabled { color: var(--muted); }
-.segmented { display: inline-flex; border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.segmented { display: inline-flex; border: 1px solid var(--text); border-radius: 8px; overflow: hidden; }
 .segmented label { padding: 5px 14px; cursor: pointer; font-weight: 600; font-size: 14px; white-space: nowrap; }
-.segmented label + label { border-left: 1px solid var(--ink); }
+.segmented label + label { border-left: 1px solid var(--text); }
 .segmented input { display: none; }
-.segmented label:has(input:checked) { background: var(--ink); color: var(--surface); }
+.segmented label:has(input:checked) { background: var(--text); color: var(--surface); }
 .switch label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.switch input { accent-color: var(--ink); width: 15px; height: 15px; }
+.switch input { accent-color: var(--text); width: 15px; height: 15px; }
 .marks { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
 .mark { font-family: var(--mono); font-size: 12px; }
 .mark-go { color: var(--ok); }
