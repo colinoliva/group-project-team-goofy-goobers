@@ -825,11 +825,29 @@ class Engine(threading.Thread):
 # Look: palette, fonts, sensor colours
 # ---------------------------------------------------------------------------
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
-COL = {"bg": "#0B0F1A", "surface": "#121826", "border": "#26304A", "text": "#E6EAF2",
-       "muted": "#8B95AD", "accent": "#38BDF8", "ok": "#34D399", "warn": "#FBBF24",
-       "danger": "#F43F5E"}
-SENSOR_COLORS = ["#E69F00", "#56B4E9", "#CC79A7"]          # S1, S2, S3 (colour-blind safe)
-TRACK_COLORS = ["#38BDF8", "#FBBF24", "#A78BFA", "#34D399", "#F472B6", "#F43F5E"]
+# Two themes, light (default) and dark. assets/style.css declares the same colours as CSS tokens
+# (a test keeps the two in step). Plot colours: "accent" is the ink (tracks and trails), "live" fills
+# motion zones. The brand orange is never used for data, and no track colour is a sensor hue.
+COL = {"bg": "#F3F0E8", "surface": "#FFFDF8", "surface2": "#ECE8DD", "border": "#D7D2C7", "grid": "#C9C3B5",
+       "text": "#181818", "muted": "#6C6A63", "accent": "#181818", "live": "#D7FF43", "ok": "#2E7D32",
+       "warn": "#B45F06", "danger": "#C62828"}
+SENSOR_COLORS = ["#B45F06", "#0072B2", "#A8467F"]          # S1, S2, S3: darker colour-blind-safe set for the light canvas
+TRACK_COLORS = ["#181818", "#00897B", "#6A4FD1", "#2E7D32", "#8D6E63", "#C62828"]
+DARK_COL = {"bg": "#141412", "surface": "#1C1C19", "surface2": "#24241F", "border": "#373630", "grid": "#4A4840",
+            "text": "#F4F0E7", "muted": "#AAA59A", "accent": "#F4F0E7", "live": "#D7FF43", "ok": "#7BC47F",
+            "warn": "#F0A23A", "danger": "#FF5B5B"}
+DARK_SENSOR_COLORS = ["#F0A23A", "#58A6E7", "#D678AB"]     # same S1 amber / S2 blue / S3 pink identity, lighter for the dark canvas
+DARK_TRACK_COLORS = ["#F4F0E7", "#3FC1A5", "#A592F5", "#7BC47F", "#BCA89F", "#FF7A7A"]
+PALETTES = {"light": {"col": COL, "sensors": SENSOR_COLORS, "tracks": TRACK_COLORS},
+            "dark": {"col": DARK_COL, "sensors": DARK_SENSOR_COLORS, "tracks": DARK_TRACK_COLORS}}
+DEFAULT_THEME = "light"
+
+
+def norm_theme(theme):
+    """Anything but a known theme name (None, a stale stored value) means the default, light."""
+    return theme if theme in PALETTES else DEFAULT_THEME
+
+
 ZONE_R = 0.5                    # zones drawn as 1 m circles (their resolution)
 ZONE_LABEL_Z = 2.1              # 3D: zone labels float above the sensor labels (sensors at ~1.4 m)
 ZONES_NAME = "motion zones, about 1 m"
@@ -840,8 +858,9 @@ CAMERAS = {"iso": dict(eye=dict(x=1.4, y=-1.8, z=1.0), up=dict(x=0, y=0, z=1), c
            "top": dict(eye=dict(x=0, y=0, z=2.6), up=dict(x=0, y=1, z=0), center=dict(x=0, y=0, z=0))}
 
 
-def sensor_color(i):
-    return SENSOR_COLORS[i % len(SENSOR_COLORS)]
+def sensor_color(i, theme=DEFAULT_THEME):
+    colors = PALETTES[norm_theme(theme)]["sensors"]
+    return colors[i % len(colors)]
 
 
 def rgba(hex_color, alpha):
@@ -923,8 +942,9 @@ def gate_boxes(gated):
     return bx, by, lx, ly, lt
 
 
-def build_base_figure(sensors, extent, zone=False):
+def build_base_figure(sensors, extent, zone=False, theme=DEFAULT_THEME):
     """3D view. Returns (figure, {slot name: trace index})."""
+    C = PALETTES[norm_theme(theme)]["col"]
     gp, gl = grid_lines(half=extent, step=1.0)
     grid = segs([gp[l] for l in gl])
     fov = []
@@ -941,56 +961,57 @@ def build_base_figure(sensors, extent, zone=False):
         traces.append(trace)
 
     add("map", go.Scatter3d(x=[], y=[], z=[], mode="markers", name="Room map", hoverinfo="skip",
-                            marker=dict(size=1.6, color=COL["muted"], opacity=0.25)))
+                            marker=dict(size=1.6, color=C["muted"], opacity=0.3)))
     add("static", go.Scatter3d(x=[], y=[], z=[], mode="markers", name="Static points", hoverinfo="skip",
-                               marker=dict(size=2, color=COL["muted"], opacity=0.35)))
+                               marker=dict(size=2, color=C["muted"], opacity=0.45)))
     add("moving", go.Scatter3d(x=[], y=[], z=[], mode="markers", name="Moving points", hoverinfo="skip",
-                               marker=dict(size=4.5, color=COL["accent"], opacity=0.95)))
+                               marker=dict(size=4.5, color=C["accent"], opacity=0.95)))
     add("clus", go.Scatter3d(x=[], y=[], z=[], mode="markers", name="Tracked clusters",
-                             marker=dict(size=5, color=COL["accent"])))
+                             marker=dict(size=5, color=C["accent"])))
     add("box", go.Scatter3d(x=[], y=[], z=[], mode="lines", hoverinfo="skip", showlegend=False,
-                            line=dict(color=rgba(COL["text"], 0.55), width=2)))
+                            line=dict(color=rgba(C["text"], 0.55), width=2)))
     add("label", go.Scatter3d(x=[], y=[], z=[], mode="text", hoverinfo="skip", showlegend=False,
-                              textfont=dict(color=COL["text"], size=13, family=FONT)))
+                              textfont=dict(color=C["text"], size=13, family=FONT)))
     add("trail", go.Scatter3d(x=[], y=[], z=[], mode="lines", hoverinfo="skip", showlegend=False,
-                              line=dict(color=rgba(COL["accent"], 0.6), width=2)))
+                              line=dict(color=rgba(C["accent"], 0.55), width=2)))
     add("grid", go.Scatter3d(x=grid[0], y=grid[1], z=grid[2], mode="lines", hoverinfo="skip",
-                             showlegend=False, line=dict(color=rgba(COL["border"], 0.6), width=1)))
+                             showlegend=False, line=dict(color=rgba(C["grid"], 0.8), width=1)))
     add("fov", go.Scatter3d(x=fovx[0], y=fovx[1], z=fovx[2], mode="lines", hoverinfo="skip",
-                            showlegend=False, line=dict(color=rgba(COL["muted"], 0.35), width=1.5)))
+                            showlegend=False, line=dict(color=rgba(C["muted"], 0.45), width=1.5)))
     add("sensors", go.Scatter3d(x=pos[:, 0], y=pos[:, 1], z=pos[:, 2], mode="markers+text", name="Sensors",
                                 text=[s["name"] for s in sensors], textposition="top center",
-                                textfont=dict(color=COL["text"], family=FONT),
+                                textfont=dict(color=C["text"], family=FONT),
                                 marker=dict(size=7, symbol="diamond",
-                                            color=[sensor_color(i) for i in range(len(sensors))])))
+                                            color=[sensor_color(i, theme) for i in range(len(sensors))])))
     if zone:                                      # --sparse: one 1 m disk per motion zone
         add("zone_disk", go.Mesh3d(x=[], y=[], z=[], i=[], j=[], k=[], name=ZONES_NAME,
-                                   color=COL["warn"], opacity=0.28, hoverinfo="skip",
+                                   color=C["live"], opacity=0.55, hoverinfo="skip",
                                    flatshading=True, showlegend=False))
         add("zone_ring", go.Scatter3d(x=[], y=[], z=[], mode="lines", hoverinfo="skip",
-                                      showlegend=False, line=dict(color=COL["warn"], width=3)))
+                                      showlegend=False, line=dict(color=C["text"], width=3)))
         add("zone_label", go.Scatter3d(x=[], y=[], z=[], mode="text", hoverinfo="skip",
                                        showlegend=False,
-                                       textfont=dict(color=COL["warn"], size=13, family=FONT)))
-    axis = dict(backgroundcolor="rgba(0,0,0,0)", showbackground=False, gridcolor=rgba(COL["border"], 0.7),
-                zerolinecolor=COL["border"], color=COL["muted"], title_font=dict(size=11))
+                                       textfont=dict(color=C["text"], size=13, family=FONT)))
+    axis = dict(backgroundcolor=C["surface"], showbackground=False, gridcolor=rgba(C["grid"], 0.9),
+                zerolinecolor=rgba(C["text"], 0.3), color=C["muted"], title_font=dict(size=11))
     fig = go.Figure(data=traces)
     fig.update_layout(
-        uirevision="keep", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family=FONT, color=COL["text"], size=12), margin=dict(l=0, r=0, t=0, b=0),
-        legend=dict(orientation="h", x=0, y=0, font=dict(color=COL["muted"], size=11),
+        uirevision="keep", paper_bgcolor=C["surface"], plot_bgcolor=C["surface"],
+        font=dict(family=FONT, color=C["text"], size=12), margin=dict(l=0, r=0, t=0, b=0),
+        legend=dict(orientation="h", x=0, y=0, font=dict(color=C["muted"], size=11),
                     bgcolor="rgba(0,0,0,0)"),
         scene=dict(xaxis=dict(range=[-extent, extent], title="x (m)", **axis),
                    yaxis=dict(range=[-extent, extent], title="y (m)", **axis),
                    zaxis=dict(range=[Z_LO, Z_HI], title="z (m)", **axis),
-                   bgcolor="rgba(0,0,0,0)", aspectmode="manual",
+                   bgcolor=C["surface"], aspectmode="manual",
                    aspectratio=dict(x=1, y=1, z=(Z_HI - Z_LO) / (2 * extent))),
         scene_camera=CAMERAS["iso"])
     return fig, slots
 
 
-def build_floor_figure(sensors, extent, zone=False):
+def build_floor_figure(sensors, extent, zone=False, theme=DEFAULT_THEME):
     """Top-down floor plan. Returns (figure, {slot name: trace index})."""
+    C = PALETTES[norm_theme(theme)]["col"]
     slots, traces = {}, []
 
     def add(name, trace):
@@ -1000,44 +1021,76 @@ def build_floor_figure(sensors, extent, zone=False):
     for i, s in enumerate(sensors):
         xs, ys = fov_wedge(s["T"])
         add(f"wedge{i}", go.Scatter(x=xs, y=ys, mode="lines", fill="toself", hoverinfo="skip",
-                                    showlegend=False, fillcolor=rgba(sensor_color(i), 0.09),
-                                    line=dict(color=rgba(sensor_color(i), 0.45), width=1)))
+                                    showlegend=False, fillcolor=rgba(sensor_color(i, theme), 0.12),
+                                    line=dict(color=rgba(sensor_color(i, theme), 0.6), width=1)))
     add("map", go.Scatter(x=[], y=[], mode="markers", name="Room map", hoverinfo="skip",
-                          marker=dict(size=3, color=COL["muted"], opacity=0.25)))
+                          marker=dict(size=3, color=C["muted"], opacity=0.3)))
     add("static", go.Scatter(x=[], y=[], mode="markers", name="Static points", hoverinfo="skip",
-                             marker=dict(size=4, color=COL["muted"], opacity=0.35)))
+                             marker=dict(size=4, color=C["muted"], opacity=0.45)))
     add("moving", go.Scatter(x=[], y=[], mode="markers", name="Moving points", hoverinfo="skip",
-                             marker=dict(size=8, color=COL["accent"], opacity=0.95,
+                             marker=dict(size=8, color=C["accent"], opacity=0.95,
                                          line=dict(width=0))))
     add("trail", go.Scatter(x=[], y=[], mode="lines", hoverinfo="skip", showlegend=False,
-                            line=dict(color=rgba(COL["accent"], 0.55), width=2)))
+                            line=dict(color=rgba(C["accent"], 0.55), width=2)))
     add("label", go.Scatter(x=[], y=[], mode="text", hoverinfo="skip", showlegend=False,
-                            textfont=dict(color=COL["text"], size=12, family=FONT)))
+                            textfont=dict(color=C["text"], size=12, family=FONT)))
     if zone:
         add("gbox", go.Scatter(x=[], y=[], mode="lines", hoverinfo="skip", showlegend=False,
-                               line=dict(color=rgba(COL["text"], 0.55), width=1, dash="dot")))
+                               line=dict(color=rgba(C["text"], 0.55), width=1, dash="dot")))
         add("gbox_label", go.Scatter(x=[], y=[], mode="text", hoverinfo="skip", showlegend=False,
                                      textposition="bottom right",
-                                     textfont=dict(color=COL["muted"], size=10.5, family=FONT)))
+                                     textfont=dict(color=C["muted"], size=10.5, family=FONT)))
         add("zones", go.Scatter(x=[], y=[], mode="lines", fill="toself", name=ZONES_NAME,
-                                hoverinfo="skip", fillcolor=rgba(COL["warn"], 0.22),
-                                line=dict(color=COL["warn"], width=2)))
+                                hoverinfo="skip", fillcolor=rgba(C["live"], 0.5),
+                                line=dict(color=C["text"], width=2)))
         add("zone_label", go.Scatter(x=[], y=[], mode="text", hoverinfo="skip", showlegend=False,
-                                     textfont=dict(color=COL["warn"], size=12, family=FONT)))
+                                     textfont=dict(color=C["text"], size=12, family=FONT)))
     pos = np.array([s["T"][:3, 3] for s in sensors])
     add("sensors", go.Scatter(x=pos[:, 0], y=pos[:, 1], mode="markers+text", name="Sensors",
                               text=[s["name"] for s in sensors], textposition="bottom center",
-                              textfont=dict(color=COL["text"], family=FONT),
-                              marker=dict(size=13, symbol="diamond", line=dict(color=COL["bg"], width=1.5),
-                                          color=[sensor_color(i) for i in range(len(sensors))])))
-    axis = dict(range=[-extent, extent], gridcolor=rgba(COL["border"], 0.55), zerolinecolor=COL["border"],
-                color=COL["muted"], dtick=1, ticksuffix=" m", showline=False)
+                              textfont=dict(color=C["text"], family=FONT),
+                              marker=dict(size=13, symbol="diamond", line=dict(color=C["bg"], width=1.5),
+                                          color=[sensor_color(i, theme) for i in range(len(sensors))])))
+    axis = dict(range=[-extent, extent], gridcolor=rgba(C["grid"], 0.9), zerolinecolor=rgba(C["text"], 0.3),
+                color=C["muted"], dtick=1, ticksuffix=" m", showline=False)
     fig = go.Figure(data=traces)
     fig.update_layout(
-        uirevision="keep", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family=FONT, color=COL["text"], size=12), margin=dict(l=44, r=10, t=8, b=34),
+        uirevision="keep", paper_bgcolor=C["surface"], plot_bgcolor=C["surface"],
+        font=dict(family=FONT, color=C["text"], size=12), margin=dict(l=44, r=10, t=8, b=34),
         showlegend=False, xaxis=axis, yaxis=dict(axis, scaleanchor="x", scaleratio=1))
     return fig, slots
+
+
+THEME_TRACE_KEYS = ("marker", "line", "textfont", "fillcolor", "color")    # the colour-bearing trace attributes
+THEME_AXIS_KEYS = ("gridcolor", "zerolinecolor", "color")
+
+
+def theme_patch(themed, three_d):
+    """Restyle a figure already in the browser to look like `themed` (the same builder run for the other
+    theme). Only colours are written: data, trace order, axis ranges, camera and uirevision are untouched,
+    so the live points and the room map stay put. Trace i of `themed` is trace i of the live figure
+    because both come from the same builder."""
+    patch = Patch()
+    for i, trace in enumerate(themed.data):
+        d = trace.to_plotly_json()
+        for key in THEME_TRACE_KEYS:
+            if key in d:
+                patch["data"][i][key] = d[key]
+    lay = themed.layout.to_plotly_json()
+    patch["layout"]["paper_bgcolor"] = lay["paper_bgcolor"]
+    patch["layout"]["plot_bgcolor"] = lay["plot_bgcolor"]
+    patch["layout"]["font"]["color"] = lay["font"]["color"]
+    if three_d:
+        patch["layout"]["legend"]["font"]["color"] = lay["legend"]["font"]["color"]
+        patch["layout"]["scene"]["bgcolor"] = lay["scene"]["bgcolor"]
+        for ax in ("xaxis", "yaxis", "zaxis"):
+            for key in THEME_AXIS_KEYS:
+                patch["layout"]["scene"][ax][key] = lay["scene"][ax][key]
+    else:
+        for ax in ("xaxis", "yaxis"):
+            for key in THEME_AXIS_KEYS:
+                patch["layout"][ax][key] = lay[ax][key]
+    return patch
 
 
 # ---------------------------------------------------------------------------
@@ -1099,7 +1152,7 @@ def sparkline(values, color):
     return {"data": [{"type": "scatter", "x": list(range(len(values))), "y": [float(v) for v in values],
                       "mode": "lines", "line": {"color": color, "width": 1.5, "shape": "spline"},
                       "fill": "tozeroy", "fillcolor": rgba(color, 0.18), "hoverinfo": "skip"}],
-            "layout": {"margin": {"l": 0, "r": 0, "t": 2, "b": 0}, "height": 34,
+            "layout": {"margin": {"l": 0, "r": 0, "t": 2, "b": 0}, "height": 28,
                        "paper_bgcolor": "rgba(0,0,0,0)", "plot_bgcolor": "rgba(0,0,0,0)",
                        "xaxis": {"visible": False, "range": [0, max(len(values) - 1, 1)]},
                        "yaxis": {"visible": False, "range": [0, vmax * 1.1]}, "showlegend": False}}
@@ -1108,41 +1161,45 @@ def sparkline(values, color):
 # ---------------------------------------------------------------------------
 # Layout
 # ---------------------------------------------------------------------------
-def card(title, *children, cls="card", **kw):
-    return html.Div(([html.H3(title)] if title else []) + list(children), className=cls, **kw)
+def section(title, *children, cls="section", **kw):
+    """A titled block of the page: whitespace and a heading, no box."""
+    return html.Div(([html.H2(title)] if title else []) + list(children), className=cls, **kw)
 
 
-def sensor_card(i, sensor):
-    c = sensor_color(i)
-    return html.Div(className="card sensor-card", children=[
-        html.Div(className="sensor-head", children=[
-            html.Span(className="swatch", style={"background": c}),
+def disclosure(summary, *children, open=False, cls="disclosure", **kw):
+    """Collapsible block (html.Details). Its children stay mounted while closed, so callbacks keep working."""
+    return html.Details([html.Summary(summary)] + list(children), open=open, className=cls, **kw)
+
+
+def sensor_row(i, sensor):
+    """One compact line per sensor: name, state, fps, points per frame; a quiet second line with the
+    age of the last frame and the 60 s sparkline."""
+    c = sensor_color(i)                            # first paint; update_status re-colours it per theme
+    return html.Div(className="sensor-row", children=[
+        html.Div(className="sensor-main", children=[
+            html.Span(className=f"swatch s{i % len(SENSOR_COLORS) + 1}"),     # colour from the CSS token --s1..3
             html.Span(sensor["name"], className="sensor-name"),
             html.Span(id=f"sdot-{i}", className="dot"),
-            html.Span("-", id=f"sstate-{i}", className="sensor-state")]),
-        html.Div(className="metrics", children=[
-            html.Div([html.Div("-", id=f"sfps-{i}", className="v"), html.Div("fps", className="k")],
-                     className="metric"),
-            html.Div([html.Div("-", id=f"sppf-{i}", className="v"), html.Div("pts / frame", className="k")],
-                     className="metric"),
-            html.Div([html.Div("-", id=f"sage-{i}", className="v"), html.Div("last frame", className="k")],
-                     className="metric")]),
-        dcc.Graph(id=f"spark-{i}", className="spark", figure=sparkline(np.zeros(TIMELINE_S), c),
-                  config={"staticPlot": True, "displayModeBar": False}),
-        html.Div("moving points / s, last 60 s", className="spark-caption"),
-    ])
+            html.Span("-", id=f"sstate-{i}", className="sensor-state"),
+            html.Span(className="sensor-nums", children=[
+                html.Span("-", id=f"sfps-{i}", className="v"), html.Span(" fps", className="k"),
+                html.Span("-", id=f"sppf-{i}", className="v"), html.Span(" pts/frame", className="k")])]),
+        html.Div(className="sensor-sub", children=[
+            html.Span(className="k", children=["last frame ", html.Span("-", id=f"sage-{i}", className="v")]),
+            dcc.Graph(id=f"spark-{i}", className="spark", figure=sparkline(np.zeros(TIMELINE_S), c),
+                      config={"staticPlot": True, "displayModeBar": False})])])
 
 
-def recording_card(args, can_record):
+def recording_section(args, can_record):
+    """Recording tools in a collapsed block (open when launched with --record). The REC badge itself
+    lives in the header."""
     off = not can_record
 
     def field(label, comp, cls="field"):
         return html.Div(className=cls, children=[html.Label(label), comp])
 
-    return card(
+    return disclosure(
         "Recording",
-        html.Div(className="row", children=[html.Span("not recording", id="rec-badge",
-                                                      className="rec-badge off")]),
         html.Div(id="rec-info", className="hint"),
         field("Scenario", dcc.Dropdown(id="rec-scenario", clearable=False, disabled=off,
                                        options=[{"label": s, "value": s} for s in SCENARIOS],
@@ -1170,7 +1227,8 @@ def recording_card(args, can_record):
             html.Button("Mark event", id="mark-event", n_clicks=0, disabled=True, className="btn")]),
         html.Div(id="last-marks", className="marks"),
         html.Div("Recording needs live sensors: run with --live <sensors.json>. Mock data is never "
-                 "recorded." if off else "", className="hint"))
+                 "recorded." if off else "", className="hint"),
+        open=bool(getattr(args, "record", False)), id="recording-section")
 
 
 PRESETS_DIR = Path(__file__).resolve().parent / "presets"      # git-ignored
@@ -1213,18 +1271,22 @@ def load_preset(folder, name):
     return {**LEGACY_PRESET_DEFAULTS, **values}, legacy
 
 
-def tracking_card(view):
-    """The three tracking choices, the explanation of the active one and the effective settings."""
-    return card(
-        "Tracking mode",
-        dcc.RadioItems(id="trk-preset", value=view["key"], className="radio-col",
+def tracking_section(view):
+    """The three tracking choices as tabs, the explanation of the active one, and the effective
+    settings (technical, behind a disclosure)."""
+    return section(
+        "Tracking",
+        dcc.RadioItems(id="trk-preset", value=view["key"], className="tabs",
                        options=[{"label": TRACKING_PRESETS[k]["label"], "value": k}
                                 for k in ("recommended", "baseline", "custom")]),
-        html.Div(view["about"], id="trk-explain", className="hint"),
-        html.Div(view["effective"], id="trk-effective", className="hint effective"))
+        html.Div(view["about"], id="trk-explain", className="explain"),
+        disclosure("Technical details",
+                   html.Div(view["effective"], id="trk-effective", className="technical"),
+                   cls="disclosure small"),
+        cls="section tracking")
 
 
-def detection_card(cfg, live, presets):
+def advanced_section(cfg, live, presets):
     def slider(cid, lo, hi, step, value):
         return dcc.Slider(id=cid, min=lo, max=hi, step=step, value=value, marks=None,
                           tooltip={"placement": "bottom", "always_visible": False})
@@ -1232,132 +1294,162 @@ def detection_card(cfg, live, presets):
     def field(label, comp):
         return html.Div(className="field", children=[html.Label(label), comp])
 
-    return card(
-        "Custom / Advanced: detection settings",
-        html.Div("Changing any value here switches Tracking mode to Custom / Advanced "
+    return disclosure(
+        "Advanced settings",
+        html.Div("Changing any value here switches Tracking to Custom / Advanced "
                  "(unless the values equal a preset).", className="hint"),
-        dcc.RadioItems(id="cfg-mode", value=cfg["mode"], className="radio-row",
-                       options=[{"label": "Classic", "value": "classic"},
-                                {"label": "Sparse", "value": "sparse"}]),
-        html.Div("Switching mode also sets its window and min sensors, as --sparse does.",
-                 className="hint"),
-        field("Window (s): pool points before clustering", slider("cfg-window", 0.0, 2.0, 0.1, cfg["window_s"])),
-        field("Min sensors (each with >= 2 points)",
-              dcc.RadioItems(id="cfg-minsens", value=cfg["min_sensors"], className="radio-row",
-                             options=[{"label": str(n), "value": n} for n in (1, 2, 3)])),
-        field("DBSCAN eps (m)", slider("cfg-eps", 0.1, 1.5, 0.05, cfg["eps"])),
-        html.Div(className="field", children=[dcc.Checklist(
-            id="cfg-xy", className="switch", value=["on"] if cfg["xy_cluster"] else [],
-            options=[{"label": "XY-only clustering (ignore z)", "value": "on"}])]),
-        field("Max misses: ticks (0.1 s) a track survives without a detection",
-              slider("cfg-maxmiss", 5, 200, 5, cfg["max_misses"])),
-        field("Moving above |Doppler| (m/s)", slider("cfg-vmove", 0.05, 1.0, 0.05, cfg["vmove"])),
-        html.Div(className="field", children=[dcc.Checklist(
-            id="cfg-classify", className="switch", value=["on"] if cfg["classify"] else [],
-            options=[{"label": "Classifier filter", "value": "on"}])]),
-        field("Show last (s)", slider("show-s", 0.1, SHOW_MAX_S, 0.1, cfg["show_s"])),
-        html.Div(className="row field", children=[
-            html.Button("Reset to defaults", id="cfg-reset", n_clicks=0, className="btn seg")]),
-        html.Div(id="cfg-msg", className="hint"),
-        html.Div(className="divider"),
-        html.Div(className="row field", children=[
-            html.Button("Re-learn background", id="relearn", n_clicks=0, disabled=not live,
-                        className="btn seg")]),
-        html.Div(className="progress", children=[html.Div(id="learn-bar", className="progress-bar")]),
-        html.Div(id="learn-text", className="hint"),
-        html.Div(className="divider"),
-        field("Presets", dcc.Dropdown(id="cfg-preset", options=[{"label": p, "value": p} for p in presets],
-                                      placeholder="choose a preset")),
-        html.Div(className="row field", children=[
-            html.Button("Load", id="cfg-load", n_clicks=0, className="btn seg"),
-            dcc.Input(id="cfg-preset-name", type="text", placeholder="name", className="text-input"),
-            html.Button("Save", id="cfg-save", n_clicks=0, className="btn")]),
-        html.Div(id="cfg-preset-msg", className="hint"))
+        html.Div(className="adv-grid", children=[
+            html.Div(className="adv-group", children=[
+                html.H3("Detection"),
+                dcc.RadioItems(id="cfg-mode", value=cfg["mode"], className="segmented",
+                               options=[{"label": "Classic", "value": "classic"},
+                                        {"label": "Sparse", "value": "sparse"}]),
+                html.Div("Switching mode also sets its window and min sensors, as --sparse does.",
+                         className="hint"),
+                field("Window (s): pool points before clustering",
+                      slider("cfg-window", 0.0, 2.0, 0.1, cfg["window_s"])),
+                field("Min sensors (each with >= 2 points)",
+                      dcc.RadioItems(id="cfg-minsens", value=cfg["min_sensors"], className="segmented",
+                                     options=[{"label": str(n), "value": n} for n in (1, 2, 3)])),
+                field("DBSCAN eps (m)", slider("cfg-eps", 0.1, 1.5, 0.05, cfg["eps"])),
+                html.Div(className="field", children=[dcc.Checklist(
+                    id="cfg-xy", className="switch", value=["on"] if cfg["xy_cluster"] else [],
+                    options=[{"label": "XY-only clustering (ignore z)", "value": "on"}])]),
+                field("Max misses: ticks (0.1 s) a track survives without a detection",
+                      slider("cfg-maxmiss", 5, 200, 5, cfg["max_misses"])),
+                field("Moving above |Doppler| (m/s)", slider("cfg-vmove", 0.05, 1.0, 0.05, cfg["vmove"])),
+                html.Div(className="field", children=[dcc.Checklist(
+                    id="cfg-classify", className="switch", value=["on"] if cfg["classify"] else [],
+                    options=[{"label": "Classifier filter", "value": "on"}])]),
+                html.Div(className="row field", children=[
+                    html.Button("Reset to defaults", id="cfg-reset", n_clicks=0, className="btn seg")]),
+                html.Div(id="cfg-msg", className="hint")]),
+            html.Div(className="adv-group", children=[
+                html.H3("Display and background"),
+                field("Show last (s)", slider("show-s", 0.1, SHOW_MAX_S, 0.1, cfg["show_s"])),
+                html.Div(className="row field", children=[
+                    html.Button("Re-learn background", id="relearn", n_clicks=0, disabled=not live,
+                                className="btn seg")])]),
+            html.Div(className="adv-group", children=[
+                html.H3("Saved presets"),
+                field("Preset", dcc.Dropdown(id="cfg-preset", options=[{"label": p, "value": p} for p in presets],
+                                             placeholder="choose a preset")),
+                html.Div(className="row field", children=[
+                    html.Button("Load", id="cfg-load", n_clicks=0, className="btn seg"),
+                    dcc.Input(id="cfg-preset-name", type="text", placeholder="name", className="text-input"),
+                    html.Button("Save", id="cfg-save", n_clicks=0, className="btn")]),
+                html.Div(id="cfg-preset-msg", className="hint")])]),
+        id="advanced-section")
 
 
 def build_layout(source, args, can_record, fig3d, figfloor, cfg=None, presets=(), max_misses_still=None):
+    """Page structure (layout only): header, primary status, floor plan + sensor rail, presence
+    history, tracking, advanced settings, recording. Every component id is the one callbacks use."""
     live = getattr(source, "live", False)
     cfg = cfg or EngineConfig.from_args(args).snapshot()
     sparse = cfg["mode"] == "sparse"
     view = tracking_view(cfg, max_misses_still)
-    chips = [html.Span(source.label, className="chip live" if live else "chip"),
-             html.Span(cfg["mode"], id="mode-chip", className="chip sparse" if sparse else "chip"),
-             html.Span(view["label"], id="preset-chip", className=view["chip"])]
     header = html.Div(className="header", children=[
-        html.Div(["Radar Array", html.Span("presence monitor", className="sub")], className="brand"),
-        *chips,
-        html.Span(id="conn-state", className="chip"),
+        html.Div(className="brand", children=[
+            html.Span("Radar Array", className="brand-name"),
+            html.Span("Human presence system", className="sub")]),
         html.Div(className="spacer"),
+        html.Span(source.label, className="source live" if live else "source"),
+        html.Span(id="conn-state", className="chip"),
+        html.Span("not recording", id="rec-badge", className="rec-badge off"),
         html.Span(id="clock", className="clock"),
+        html.Button("Dark", id="theme-toggle", n_clicks=0, className="theme-toggle",
+                    title="Switch to dark theme"),
     ])
-    left = html.Div(className="col left", children=[
-        tracking_card(view),
-        card("View",
-             dcc.RadioItems(id="view-mode", value="both", className="radio-row",
-                            options=[{"label": "Floor plan", "value": "floor"},
-                                     {"label": "3D", "value": "3d"},
-                                     {"label": "Both", "value": "both"}]),
-             html.Div(className="field", children=[
-                 html.Label("3D camera"),
-                 html.Div(className="row", children=[
-                     html.Button("Top", id="cam-top", n_clicks=0, className="btn seg"),
-                     html.Button("Isometric", id="cam-iso", n_clicks=0, className="btn seg")])]),
-             html.Div(className="field", children=[
-                 dcc.Checklist(id="show-tracks", className="switch",
-                               options=[{"label": "Show tracks (experimental)", "value": "on"}],
-                               value=[] if sparse else ["on"]),
-                 html.Div("Track IDs churn on sparse data; zones show where motion is.",
-                          className="hint")]),
-             html.Div(className="field", children=[
-                 html.Label("Spectate (3D follows a track)"),
-                 dcc.Dropdown(id="follow", clearable=False, value="free",
-                              options=[{"label": "Free camera", "value": "free"}])]),
-             html.Div(className="field", children=[
-                 html.Label("Spectate window (m)"),
-                 dcc.Slider(id="zoom", min=1.5, max=5, step=0.5, value=2.5, marks=None,
-                            tooltip={"placement": "bottom"})])),
-        detection_card(cfg, live, presets),
-        recording_card(args, can_record),
+    band = html.Div(className="band", children=[
+        html.Div(id="presence-card", className="card presence learning", children=[
+            html.Div("-", id="presence-text", className="value", role="status"),
+            html.Div("", id="presence-sub", className="sub"),
+            html.Div(className="progress", children=[html.Div(id="learn-bar", className="progress-bar")]),
+            html.Div(id="learn-text", className="hint"),
+            html.Div(ZONES_MERGE_NOTE, id="presence-note", className="hint" if sparse else "hint hidden")]),
+        html.Div(className="meta", children=[
+            html.Div(className="meta-row", children=[
+                html.Span("Tracking", className="k"),
+                html.Span(view["label"], id="preset-chip", className=view["chip"])]),
+            html.Div(className="meta-row", children=[
+                html.Span("Detection mode", className="k"),
+                html.Span(cfg["mode"], id="mode-chip", className="chip sparse" if sparse else "chip")])]),
     ])
-    centre = html.Div(className="col centre", children=[
-        html.Div(id="stats-bar", className="toolbar"),
-        html.Div(id="views", className="views both", children=[
+    stage = html.Div(className="stage", children=[
+        html.Div(className="toolbar", children=[
+            dcc.RadioItems(id="view-mode", value="floor", className="segmented",
+                           options=[{"label": "Floor plan", "value": "floor"},
+                                    {"label": "3D", "value": "3d"},
+                                    {"label": "Both", "value": "both"}]),
+            dcc.Checklist(id="show-tracks", className="switch",
+                          options=[{"label": "Show tracks (experimental)", "value": "on"}],
+                          value=[] if sparse else ["on"]),
+            html.Div(className="only-3d", children=[
+                html.Span("3D camera", className="k"),
+                html.Button("Top", id="cam-top", n_clicks=0, className="btn small"),
+                html.Button("Isometric", id="cam-iso", n_clicks=0, className="btn small"),
+                html.Span("Spectate", className="k"),
+                html.Div(className="follow-wrap", children=[
+                    dcc.Dropdown(id="follow", clearable=False, value="free",
+                                 options=[{"label": "Free camera", "value": "free"}])]),
+                html.Span("window (m)", className="k"),
+                html.Div(className="zoom-wrap", children=[
+                    dcc.Slider(id="zoom", min=1.5, max=5, step=0.5, value=2.5, marks=None,
+                               tooltip={"placement": "bottom"})])])]),
+        html.Div("Track IDs churn on sparse data; zones show where motion is.", className="hint"),
+        html.Div(id="views", className="views single", children=[
             html.Div(id="floor-wrap", className="card view-pane", children=[
                 html.Div("Floor plan, top-down", className="title"),
                 dcc.Graph(id="floor-plot", figure=figfloor, className="view-graph",
                           config={"displayModeBar": False})]),
-            html.Div(id="d3-wrap", className="card view-pane", children=[
+            html.Div(id="d3-wrap", className="card view-pane hidden", children=[
                 html.Div("3D view", className="title"),
                 dcc.Graph(id="radar-plot", figure=fig3d, className="view-graph",
                           config={"displayModeBar": True, "displaylogo": False})]),
         ]),
-        card("Presence, last 60 s",
-             html.Div(id="timeline", className="timeline",
-                      children=[html.Div(className="cell") for _ in range(TIMELINE_S)]),
-             html.Div([html.Span("-60 s"), html.Span("now")], className="timeline-axis")),
+        html.Div(id="stats-bar", className="stats"),
     ])
-    right = html.Div(className="col right", children=[
-        html.Div(id="presence-card", className="card presence learning", children=[
-            html.Div("PRESENCE", className="label"),
-            html.Div("-", id="presence-text", className="value"),
-            html.Div("", id="presence-sub", className="sub"),
-            html.Div(ZONES_MERGE_NOTE, id="presence-note", className="hint" if sparse else "hint hidden")]),
-        *[sensor_card(i, s) for i, s in enumerate(source.sensors)],
-    ])
-    return html.Div(className="app", children=[
+    rail = section(
+        "Sensors",
+        *[sensor_row(i, s) for i, s in enumerate(source.sensors)],
+        html.Div("Sparklines show moving points per second over the last 60 s.", className="hint"),
+        cls="section rail")
+    history = section(
+        "Last 60 seconds",
+        html.Div(id="timeline", className="timeline",
+                 children=[html.Div(className="cell") for _ in range(TIMELINE_S)]),
+        html.Div([html.Span("-60 s"), html.Span("now")], className="timeline-axis"),
+        cls="section history")
+    return html.Div(id="app-root", className="app", children=[
         header,
         html.Div(id="alert-strip", className="alert-strip hidden", role="alert"),
-        html.Div(className="main", children=[left, centre, right]),
+        html.Div(className="page", children=[
+            band,
+            html.Div(className="main", children=[stage, rail]),
+            history,
+            tracking_section(view),
+            advanced_section(cfg, live, presets),
+            recording_section(args, can_record),
+        ]),
         dcc.Interval(id="tick", interval=150),
         dcc.Interval(id="slow-tick", interval=1000),
         html.Div(id="dummy", style={"display": "none"}),
         dcc.Store(id="rec-ack", data=0),
+        dcc.Store(id="theme", storage_type="local", data=DEFAULT_THEME),   # the user's explicit choice, kept in the browser
     ])
 
 
 # ---------------------------------------------------------------------------
 # App: layout + callbacks (UI only; processing lives in Engine)
 # ---------------------------------------------------------------------------
+# Runs before the first paint: if the stored theme is dark, mark <html> so the page is dark at once instead of
+# flashing light until Dash renders. style.css ignores the mark once the app sets its own theme class.
+THEME_BOOT_SCRIPT = ('<script>try{var t=JSON.parse(localStorage.getItem("theme"));'
+                     'if(t==="dark"||(t&&t.data==="dark"))document.documentElement.classList.add("boot-dark")}'
+                     'catch(e){}</script>')
+
+
 def create_app(source, engine, rec_ctl, args, presets_dir=PRESETS_DIR):
     """rec_ctl: a RecordingController (None -> one writing to data/; mock sources never record).
     Live settings go through engine.config; presets are read from and saved to presets_dir."""
@@ -1370,6 +1462,7 @@ def create_app(source, engine, rec_ctl, args, presets_dir=PRESETS_DIR):
     figfloor, sf = build_floor_figure(source.sensors, E, zone=True)
     ui = {"mode": "free", "ids": (), "cam_top": 0, "cam_iso": 0, "map3d": False, "mapf": False}
     app = Dash(__name__, title=APP_TITLE, update_title=None)    # favicon: assets/favicon.ico
+    app.index_string = app.index_string.replace("{%css%}", "{%css%}" + THEME_BOOT_SCRIPT)
     app.layout = build_layout(source, args, rec_ctl.can_record, fig3d, figfloor,
                               cfg=config.snapshot(), presets=list_presets(presets_dir),
                               max_misses_still=engine.max_misses_still)
@@ -1547,8 +1640,9 @@ def create_app(source, engine, rec_ctl, args, presets_dir=PRESETS_DIR):
                        for k, p in (("sdot", "className"), ("sstate", "children"), ("sfps", "children"),
                                     ("sppf", "children"), ("sage", "children"), ("spark", "figure"))])
 
-    @app.callback(*status_outputs, Input("slow-tick", "n_intervals"))
-    def update_status(_n):
+    @app.callback(*status_outputs, Input("slow-tick", "n_intervals"), Input("theme", "data"))
+    def update_status(_n, theme):
+        theme = norm_theme(theme)
         now = time.time()
         rows = health_rows(engine, source, now)
         if getattr(source, "live", False):
@@ -1572,7 +1666,7 @@ def create_app(source, engine, rec_ctl, args, presets_dir=PRESETS_DIR):
                     f"{fps:.1f}",
                     "-" if not np.isfinite(ppf) else f"{ppf:.1f}",
                     "never" if age is None else f"{age:.1f} s",
-                    sparkline(rates[i], sensor_color(i))]
+                    sparkline(rates[i], sensor_color(i, theme))]
         return out
 
     @app.callback(Output("presence-card", "className"), Output("presence-text", "children"),
@@ -1589,27 +1683,32 @@ def create_app(source, engine, rec_ctl, args, presets_dir=PRESETS_DIR):
 
     def _presence_text(s, sparse):
         if s["learning"]:
-            return "card presence learning", "learning", f"background: {s['left']:.0f} s left"
+            return ("card presence learning", "LEARNING THE ROOM",
+                    f"background: {s['left']:.0f} s left, stay out of view")
         if sparse:
             zones = s.get("zones") or []
             if zones:
                 where = ", ".join(f"({x:+.1f}, {y:+.1f})" for x, y, _ in zones)
                 n = len(zones)
-                return ("card presence yes", "YES",
+                return ("card presence yes", "MOTION DETECTED",
                         f"{n} motion zone{'s' if n > 1 else ''}: {where} m, about 1 m each")
-            return "card presence no", "NO", "no motion zones"
+            return "card presence no", "NO MOTION", "no motion zones"
         n = len(s["tracks"])
         if n:
-            return "card presence yes", "YES", f"{n} tracked"
-        return "card presence no", "NO", "no confirmed tracks"
+            note = "" if config.snapshot()["classify"] else " \u00b7 human classification off"
+            return ("card presence yes", "ACTIVE TRACK",
+                    f"{n} active track{'s' if n > 1 else ''}{note}")
+        return "card presence no", "NO ACTIVE TRACKS", "no tracks right now"
 
     @app.callback(Output("radar-plot", "figure"), Output("floor-plot", "figure"),
                   Output("stats-bar", "children"), Output("follow", "options"),
                   Input("tick", "n_intervals"), State("follow", "value"), State("zoom", "value"),
                   State("show-s", "value"), State("view-mode", "value"),
                   State("cam-top", "n_clicks"), State("cam-iso", "n_clicks"),
-                  State("show-tracks", "value"), prevent_initial_call=True)
-    def update(n, follow, zoom, show_s, view, cam_top, cam_iso, show_tracks):
+                  State("show-tracks", "value"), State("theme", "data"), prevent_initial_call=True)
+    def update(n, follow, zoom, show_s, view, cam_top, cam_iso, show_tracks, theme):
+        theme = norm_theme(theme)
+        track_colors = PALETTES[theme]["tracks"]
         with engine.lock:
             s = engine.state
         xyz, sid, tracks = s["xyz"], s["sid"], s["tracks"]
@@ -1625,7 +1724,7 @@ def create_app(source, engine, rec_ctl, args, presets_dir=PRESETS_DIR):
         lsid = np.concatenate([h[2] for h in shown])
         lmov = np.concatenate([h[3] for h in shown]) if len(shown[0]) > 3 else np.zeros(len(lxyz), bool)
         st_xyz, mv_xyz = lxyz[~lmov], lxyz[lmov]
-        mv_col = [sensor_color(i) for i in lsid[lmov].tolist()]
+        mv_col = [sensor_color(i, theme) for i in lsid[lmov].tolist()]
         refresh_map = n % 30 == 0
         bg_map = None
 
@@ -1657,7 +1756,7 @@ def create_app(source, engine, rec_ctl, args, presets_dir=PRESETS_DIR):
                     if tid is None:
                         continue
                     cx.append(xyz[d["idx"]])
-                    cc += [TRACK_COLORS[tid % len(TRACK_COLORS)]] * len(d["idx"])
+                    cc += [track_colors[tid % len(track_colors)]] * len(d["idx"])
                     boxes += box_chunks(d["lo"], d["hi"])
             cp = np.vstack(cx) if cx else np.empty((0, 3))
             put("clus", cp[:, 0].tolist(), cp[:, 1].tolist(), cp[:, 2].tolist())
@@ -1745,6 +1844,34 @@ def create_app(source, engine, rec_ctl, args, presets_dir=PRESETS_DIR):
         txt = (f"points {len(xyz)} | foreground {s['fg']} | {who} | "
                f"map voxels {len(engine.bg.occupied) if engine.bg.frozen else len(engine.bg.counts)} | {status}")
         return patch3, patchf, txt, opts
+
+    # ---- theme: store -> page class (CSS tokens) and a colours-only Patch of the two live figures ----
+    themed = {}
+
+    def themed_figures(theme):                  # built once per theme, from the same builders as the live figures
+        if theme not in themed:
+            themed[theme] = (build_base_figure(source.sensors, E, zone=True, theme=theme)[0],
+                             build_floor_figure(source.sensors, E, zone=True, theme=theme)[0])
+        return themed[theme]
+
+    @app.callback(Output("theme", "data"), Input("theme-toggle", "n_clicks"), State("theme", "data"),
+                  prevent_initial_call=True)
+    def _toggle_theme(_n, theme):
+        return "light" if norm_theme(theme) == "dark" else "dark"
+
+    @app.callback(Output("app-root", "className"), Output("theme-toggle", "children"),
+                  Output("theme-toggle", "title"), Input("theme", "data"))
+    def _apply_theme(theme):
+        theme = norm_theme(theme)
+        other = "light" if theme == "dark" else "dark"
+        return f"app theme-{theme}", other.capitalize(), f"Switch to {other} theme"
+
+    @app.callback(Output("radar-plot", "figure", allow_duplicate=True),
+                  Output("floor-plot", "figure", allow_duplicate=True),
+                  Input("theme", "data"), prevent_initial_call="initial_duplicate")
+    def _theme_figures(theme):
+        fig3, figf = themed_figures(norm_theme(theme))
+        return theme_patch(fig3, True), theme_patch(figf, False)
 
     return app
 

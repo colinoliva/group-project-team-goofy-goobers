@@ -3,9 +3,12 @@
 Callbacks are called through the Dash app's Flask test client, exactly as the browser calls
 them; LiveSource's real recorder handoff runs with fake serial links.
 """
+import colorsys
 import contextlib
+import copy
 import io
 import json
+import re
 import signal
 import tempfile
 import threading
@@ -16,6 +19,7 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
+from dash import html
 
 import radar_dash_viewer as V
 from load_session import load_session
@@ -863,6 +867,511 @@ class TrackingPresetTest(unittest.TestCase):
         self.assertNotIn("broken", base["about"].lower())
         for phrase in ("Manually adjust clustering and tracker parameters", "no longer using the validated recommended preset"):
             self.assertIn(phrase, cust["about"])
+
+
+def ids_in(component):
+    return [c.id for c in [component, *component._traverse()] if getattr(c, "id", None)]
+
+
+def details_named(app, summary):
+    for c in app.layout._traverse():
+        if isinstance(c, html.Details) and c.children[0].children == summary:
+            return c
+    raise AssertionError(f"no <details> named {summary!r}")
+
+
+def callback_ids(client):
+    """Every component id any callback uses as Output, Input or State."""
+    found = set()
+    for dep in client.deps:
+        out = dep["output"]
+        found |= {o.split(".")[0] for o in out.strip(".").split("...")}
+        found |= {i["id"] for i in dep["inputs"] + dep["state"]}
+    return found
+
+
+class LayoutRedesignTest(unittest.TestCase):
+    """The light editorial layout: structure only; every id callbacks use must still exist once."""
+
+    def apps(self):
+        yield "mock classic", preset_app()[2]
+        yield "mock sparse", preset_app(["--sparse"])[2]
+        yield "live sensors", preset_app(source=fake_live_source())[2]
+        yield "record flag", preset_app(["--record"])[2]
+
+    def test_every_callback_id_exists_exactly_once_in_the_layout(self):
+        for name, app in self.apps():
+            ids = ids_in(app.layout)
+            self.assertEqual(len(ids), len(set(ids)), f"{name}: duplicate ids")
+            missing = callback_ids(Client(app)) - set(ids)
+            self.assertEqual(missing, set(), f"{name}: callback ids missing from the layout")
+            self.assertTrue({"theme", "theme-toggle", "app-root"} <= set(ids), name)
+
+    def test_floor_plan_is_the_default_view(self):
+        args, eng, app = preset_app()
+        self.assertEqual(app.layout["view-mode"].value, "floor")
+        self.assertEqual(app.layout["views"].className, "views single")
+        self.assertEqual(app.layout["floor-wrap"].className, "card view-pane")
+        self.assertEqual(app.layout["d3-wrap"].className, "card view-pane hidden")
+        self.assertEqual([o["value"] for o in app.layout["view-mode"].options], ["floor", "3d", "both"])
+        cl = Client(app)                                          # the callback agrees with the layout
+        r = cl.call("floor-wrap.className", {"view-mode.value": "floor"})
+        self.assertEqual((r["floor-wrap"]["className"], r["d3-wrap"]["className"], r["views"]["className"]),
+                         ("card view-pane", "card view-pane hidden", "views single"))
+        r = cl.call("floor-wrap.className", {"view-mode.value": "both"})
+        self.assertEqual((r["d3-wrap"]["className"], r["views"]["className"]), ("card view-pane", "views both"))
+        r = cl.call("floor-wrap.className", {"view-mode.value": "3d"})
+        self.assertEqual((r["floor-wrap"]["className"], r["d3-wrap"]["className"]),
+                         ("card view-pane hidden", "card view-pane"))
+
+    def test_advanced_settings_are_collapsed_and_keep_every_control(self):
+        args, eng, app = preset_app()
+        adv = details_named(app, "Advanced settings")
+        self.assertFalse(adv.open)
+        inside = set(ids_in(adv))
+        for cid in ("cfg-mode", "cfg-window", "cfg-minsens", "cfg-eps", "cfg-xy", "cfg-maxmiss", "cfg-vmove",
+                    "cfg-classify", "show-s", "cfg-reset", "cfg-msg", "relearn", "cfg-preset", "cfg-load",
+                    "cfg-preset-name", "cfg-save", "cfg-preset-msg"):
+            self.assertIn(cid, inside, cid)
+        for cid in ("learn-bar", "learn-text", "trk-preset", "trk-effective", "view-mode", "show-tracks"):
+            self.assertNotIn(cid, inside, cid)                    # learning stays outside Advanced
+
+    def test_learning_progress_lives_in_the_primary_status(self):
+        args, eng, app = preset_app()
+        status = set(ids_in(app.layout["presence-card"]))
+        self.assertTrue({"presence-text", "presence-sub", "learn-bar", "learn-text", "presence-note"} <= status)
+
+    def test_recording_is_collapsed_unless_launched_with_record(self):
+        for argv, want in (([], False), (["--record"], True)):
+            args, eng, app = preset_app(argv)
+            rec = details_named(app, "Recording")
+            self.assertEqual(rec.open, want, argv)
+            inside = set(ids_in(rec))
+            for cid in ("rec-info", "rec-scenario", "rec-people", "rec-room", "rec-notes", "rec-start", "rec-stop",
+                        "rec-msg", "activity-btn", "event-text", "mark-event", "last-marks"):
+                self.assertIn(cid, inside, cid)
+            self.assertNotIn("rec-badge", inside)                 # the REC state lives in the header
+
+    def test_header_carries_connection_and_rec_state(self):
+        args, eng, app = preset_app()
+        header = next(c for c in app.layout._traverse() if getattr(c, "className", None) == "header")
+        hid = set(ids_in(header))
+        self.assertTrue({"conn-state", "rec-badge", "clock"} <= hid)
+        self.assertEqual(app.layout["rec-badge"].className, "rec-badge off")
+        r = Client(app).call("rec-badge.children", {"slow-tick.n_intervals": 1, "rec-ack.data": 1})
+        self.assertEqual(r["rec-badge"]["className"], "rec-badge off")
+
+    def test_technical_details_hold_the_effective_line_and_tracking_stays_below_the_history(self):
+        args, eng, app = preset_app()
+        tech = details_named(app, "Technical details")
+        self.assertFalse(tech.open)
+        self.assertIn("trk-effective", ids_in(tech))
+        page = next(c for c in app.layout._traverse() if getattr(c, "className", None) == "page")
+        order = [next((i for i in ids_in(ch)), None) if not isinstance(ch, html.Details) else ch.id
+                 for ch in page.children]
+        classes = [getattr(ch, "className", "") for ch in page.children]
+        self.assertEqual([c.split()[0] for c in classes], ["band", "main", "section", "section", "disclosure", "disclosure"])
+        self.assertIn("timeline", ids_in(page.children[2]))
+        self.assertIn("trk-preset", ids_in(page.children[3]))
+        self.assertEqual(order[-2:], ["advanced-section", "recording-section"])
+
+    def test_the_sensor_rail_holds_only_sensor_health(self):
+        args, eng, app = preset_app(source=fake_live_source())
+        rail = next(c for c in app.layout._traverse() if "rail" in str(getattr(c, "className", "")).split())
+        ids = ids_in(rail)
+        self.assertEqual(len(ids), 6 * 3)
+        for i in range(3):
+            for k in ("sdot", "sstate", "sfps", "sppf", "sage", "spark"):
+                self.assertIn(f"{k}-{i}", ids)
+        self.assertFalse([x for x in ids if x.startswith(("trk-", "cfg-", "rec-"))])
+
+    def test_sensor_colours_are_the_light_theme_set_everywhere(self):
+        self.assertEqual(V.SENSOR_COLORS, ["#B45F06", "#0072B2", "#A8467F"])
+        args, eng, app = preset_app(source=fake_live_source())
+        swatches = [c for c in app.layout._traverse() if str(getattr(c, "className", "")).startswith("swatch")]
+        self.assertEqual([s.className for s in swatches], ["swatch s1", "swatch s2", "swatch s3"])   # --s1..3 in the CSS
+        for i, color in enumerate(V.SENSOR_COLORS):
+            self.assertEqual(app.layout[f"spark-{i}"].figure["data"][0]["line"]["color"], color)
+        floor, _ = V.build_floor_figure(V.MockSource().sensors, 4.0)
+        wedges = [t for t in floor.data if t.fill == "toself"]
+        self.assertEqual([t.line.color.replace(" ", "") for t in wedges],
+                         [V.rgba(c, 0.6).replace(" ", "") for c in V.SENSOR_COLORS])
+        self.assertEqual(list(floor.data[-1].marker.color), V.SENSOR_COLORS)
+        self.assertFalse(set(V.TRACK_COLORS) & set(V.SENSOR_COLORS))
+
+    def test_plot_styling_is_light_and_the_trace_structure_is_unchanged(self):
+        src = V.MockSource()
+        floor, sf = V.build_floor_figure(src.sensors, 4.0, zone=True)
+        d3, s3 = V.build_base_figure(src.sensors, 4.0, zone=True)
+        self.assertEqual(list(sf), ["wedge0", "wedge1", "wedge2", "map", "static", "moving", "trail", "label",
+                                    "gbox", "gbox_label", "zones", "zone_label", "sensors"])
+        self.assertEqual(list(s3), ["map", "static", "moving", "clus", "box", "label", "trail", "grid", "fov",
+                                    "sensors", "zone_disk", "zone_ring", "zone_label"])
+        self.assertEqual((floor.layout.paper_bgcolor, floor.layout.plot_bgcolor), (V.COL["surface"],) * 2)
+        self.assertEqual(d3.layout.scene.bgcolor, V.COL["surface"])
+        self.assertIn("201, 195, 181", floor.layout.xaxis.gridcolor)       # COL["grid"]
+        self.assertIn("201, 195, 181", d3.layout.scene.xaxis.gridcolor)
+        self.assertEqual(V.COL["bg"], "#F3F0E8")
+        for hex_color in (V.COL["muted"], V.COL["text"]):
+            self.assertGreater(contrast(hex_color, "#FFFDF8"), 4.5)        # readable on the plot surface
+        for color in V.SENSOR_COLORS:
+            self.assertGreater(contrast(color, "#FFFDF8"), 4.4)
+        self.assertGreater(contrast(V.COL["danger"], "#FFFDF8"), 4.5)
+
+    def test_presence_wording_is_about_tracks_and_motion_not_people(self):
+        def say(argv, state):
+            args, eng, app = preset_app(argv)
+            eng.state = dict(state)
+            r = Client(app).call("presence-card.className", {"tick.n_intervals": 3})
+            return r["presence-card"]["className"], r["presence-text"]["children"], r["presence-sub"]["children"]
+        base = {"learning": False, "left": 0.0, "tracks": [], "zones": []}
+        cls, text, sub = say([], dict(base, learning=True, left=12.0))
+        self.assertEqual((cls, text), ("card presence learning", "LEARNING THE ROOM"))
+        self.assertIn("12 s left", sub)
+        cls, text, sub = say([], base)
+        self.assertEqual((cls, text, sub), ("card presence no", "NO ACTIVE TRACKS", "no tracks right now"))
+        cls, text, sub = say([], dict(base, tracks=[{}]))
+        self.assertEqual((cls, text), ("card presence yes", "ACTIVE TRACK"))
+        self.assertIn("1 active track", sub)
+        self.assertEqual(sub, "1 active track \u00b7 human classification off")   # Recommended: classifier off
+        cls, text, sub = say([], dict(base, tracks=[{}, {}]))
+        self.assertEqual(sub, "2 active tracks \u00b7 human classification off")
+        cls, text, sub = say(["--tracking-preset", "baseline"], dict(base, tracks=[{}, {}]))
+        self.assertEqual((text, sub), ("ACTIVE TRACK", "2 active tracks"))   # classifier on: no disclaimer
+        cls, text, sub = say(["--sparse"], dict(base, mode="sparse"))
+        self.assertEqual((cls, text, sub), ("card presence no", "NO MOTION", "no motion zones"))
+        cls, text, sub = say(["--sparse"], dict(base, mode="sparse", zones=[(0.5, 1.0, 3), (-1.0, 0.0, 2)]))
+        self.assertEqual((cls, text), ("card presence yes", "MOTION DETECTED"))
+        self.assertIn("2 motion zones", sub)
+        for banned in ("PERSON", "PEOPLE", "HUMAN"):
+            for s in ("ACTIVE TRACK", "NO ACTIVE TRACKS", "MOTION DETECTED", "NO MOTION", "LEARNING THE ROOM"):
+                self.assertNotIn(banned, s)
+
+    def test_stylesheet_keeps_the_class_names_callbacks_set(self):
+        css = (Path(V.__file__).resolve().parent / "assets" / "style.css").read_text()
+        for selector in (".presence.yes", ".presence.no", ".presence.learning", ".chip.ok", ".chip.danger", ".dot.ok",
+                         ".dot.stale", ".dot.idle", ".cell.yes", ".cell.no", ".cell.learn", ".view-pane.hidden",
+                         ".views.both", ".views.single", ".rec-badge.on", ".rec-badge.off", ".btn.go", ".btn.done",
+                         ".btn.armed", ".mark-go", ".mark-done", ".mark-other", ".alert-strip", ".hidden"):
+            self.assertIn(selector, css, selector)
+        for banned in ("backdrop-filter", "gradient(", "text-shadow", "#0B0F1A", "#38BDF8"):
+            self.assertNotIn(banned, css, banned)
+        self.assertNotIn("@import", css)                                    # no external fonts
+        self.assertNotIn("url(", css)
+
+
+def apply_patch(fig, patch):
+    """Apply a Dash Patch response (Assign operations only) to a plain figure dict."""
+    assert patch["__dash_patch_update"] == "__dash_patch_update"
+    out = copy.deepcopy(fig)
+    for op in patch["operations"]:
+        assert op["operation"] == "Assign", op
+        *path, last = op["location"]
+        node = out
+        for k in path:
+            node = node[k]
+        node[last] = op["params"]["value"]
+    return out
+
+
+def css_blocks():
+    """(whole stylesheet, light token block, dark token block)."""
+    css = (Path(V.__file__).resolve().parent / "assets" / "style.css").read_text()
+    light = css[css.index(":root {"):css.index("}", css.index(":root {"))]
+    start = css.index(":root:has(.app.theme-dark)")
+    dark = css[start:css.index("}", start)]
+    return css, light, dark
+
+
+def css_tokens(block):
+    return dict(re.findall(r"(--[a-z0-9-]+):\s*([^;]+?);", block))
+
+
+def hue(hex_color):
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return colorsys.rgb_to_hsv(r, g, b)[0] * 360
+
+
+class ThemeTest(unittest.TestCase):
+    """Light (default) and dark themes: state, persistence, CSS tokens and the Plotly colours."""
+
+    SENSORS = V.MockSource().sensors
+
+    def figs(self, theme):
+        return (V.build_base_figure(self.SENSORS, 4.0, zone=True, theme=theme)[0].to_plotly_json(),
+                V.build_floor_figure(self.SENSORS, 4.0, zone=True, theme=theme)[0].to_plotly_json())
+
+    def test_default_theme_is_light_and_stored_in_the_browser(self):
+        args, eng, app = preset_app()
+        store = app.layout["theme"]
+        self.assertEqual((store.data, store.storage_type), ("light", "local"))   # local = survives refresh
+        self.assertEqual(V.DEFAULT_THEME, "light")
+        self.assertEqual((app.layout.id, app.layout.className), ("app-root", "app"))             # no theme class until the callback runs
+        cl = Client(app)
+        for stored in ("light", None, "sepia", 3):                            # anything unknown means light
+            r = cl.call("app-root.className", {"theme.data": stored})
+            self.assertEqual(r["app-root"]["className"], "app theme-light", stored)
+            self.assertEqual((r["theme-toggle"]["children"], r["theme-toggle"]["title"]),
+                             ("Dark", "Switch to dark theme"))
+
+    def test_switching_to_dark_and_back(self):
+        args, eng, app = preset_app()
+        cl = Client(app)
+        self.assertEqual(cl.call("theme.data", {"theme-toggle.n_clicks": 1}, {"theme.data": "light"})["theme"]["data"], "dark")
+        r = cl.call("app-root.className", {"theme.data": "dark"})
+        self.assertEqual(r["app-root"]["className"], "app theme-dark")
+        self.assertEqual((r["theme-toggle"]["children"], r["theme-toggle"]["title"]),
+                         ("Light", "Switch to light theme"))
+        self.assertEqual(cl.call("theme.data", {"theme-toggle.n_clicks": 2}, {"theme.data": "dark"})["theme"]["data"], "light")
+        self.assertEqual(cl.call("app-root.className", {"theme.data": "light"})["app-root"]["className"], "app theme-light")
+        # a stale or invalid stored value toggles to dark, never crashes
+        self.assertEqual(cl.call("theme.data", {"theme-toggle.n_clicks": 1}, {"theme.data": "x"})["theme"]["data"], "dark")
+
+    def test_a_stored_dark_choice_is_restored_on_load(self):
+        args, eng, app = preset_app()
+        cl = Client(app)
+        deps = {d["output"]: d for d in cl.deps}
+        apply_dep = next(d for o, d in deps.items() if "app-root.className" in o)
+        fig_dep = next(d for o, d in deps.items() if "floor-plot.figure@" in o)
+        self.assertFalse(apply_dep.get("prevent_initial_call"))                # runs on load with the stored value
+        self.assertEqual(fig_dep.get("prevent_initial_call"), False)           # initial_duplicate: also runs on load
+        self.assertEqual([i["id"] for i in fig_dep["inputs"]], ["theme"])
+        # the load-time call, with the stored value dark, turns the light figures dark
+        r = cl.call("floor-plot.figure@", {"theme.data": "dark"})
+        light3, lightf = self.figs("light")
+        dark3, darkf = self.figs("dark")
+        got = apply_patch(lightf, r["floor-plot"]["figure"])
+        self.assertEqual(got["layout"]["paper_bgcolor"], V.DARK_COL["surface"])
+        self.assertEqual(got["layout"]["font"]["color"], V.DARK_COL["text"])
+        html_text = cl.c.get("/").data.decode()                               # no light flash while Dash starts
+        self.assertIn('localStorage.getItem("theme")', html_text)
+        self.assertIn("boot-dark", html_text)
+
+    def test_the_light_figures_become_the_dark_ones_and_back_without_touching_data(self):
+        args, eng, app = preset_app()
+        cl = Client(app)
+        light3, lightf = self.figs("light")
+        dark3, darkf = self.figs("dark")
+        live = []
+        for fig in (light3, lightf):                                          # pretend live data, ranges and camera
+            f = copy.deepcopy(fig)
+            for i, tr in enumerate(f["data"]):
+                if tr.get("mode") in ("markers", "markers+text") and tr.get("name") != "Sensors":
+                    tr["x"], tr["y"] = [i + 0.5] * 3, [i + 1.5] * 3
+                    if "z" in tr:
+                        tr["z"] = [0.25] * 3
+            live.append(f)
+        live3, livef = live
+        live3["layout"]["scene"]["xaxis"]["range"] = [-1.5, 1.5]              # a user zoom / follow window
+        livef["layout"]["xaxis"]["range"] = [-2.0, 3.0]
+        live3["layout"]["scene"]["camera"] = {"eye": {"x": 9, "y": 9, "z": 9}}
+        r = cl.call("floor-plot.figure@", {"theme.data": "dark"})
+        for live_fig, dark_fig, key, three_d in ((live3, dark3, "radar-plot", True), (livef, darkf, "floor-plot", False)):
+            got = apply_patch(live_fig, r[key]["figure"])
+            self.assertEqual(len(got["data"]), len(dark_fig["data"]))
+            for i, (g, d, before) in enumerate(zip(got["data"], dark_fig["data"], live_fig["data"])):
+                self.assertEqual(g.get("name"), d.get("name"), i)                  # trace order
+                for attr in V.THEME_TRACE_KEYS:                                    # every colour now dark
+                    self.assertEqual(g.get(attr), d.get(attr), (key, i, attr))
+                for attr in ("x", "y", "z", "text", "i", "j", "k"):                # data untouched
+                    self.assertEqual(g.get(attr), before.get(attr), (key, i, attr))
+            lay, dark_lay = got["layout"], dark_fig["layout"]
+            self.assertEqual((lay["paper_bgcolor"], lay["plot_bgcolor"], lay["font"]["color"]),
+                             (dark_lay["paper_bgcolor"], dark_lay["plot_bgcolor"], dark_lay["font"]["color"]))
+            axes = lay["scene"] if three_d else lay
+            for ax in (("xaxis", "yaxis", "zaxis") if three_d else ("xaxis", "yaxis")):
+                for attr in V.THEME_AXIS_KEYS:
+                    self.assertEqual(axes[ax][attr], (dark_lay["scene"] if three_d else dark_lay)[ax][attr], (ax, attr))
+            self.assertEqual(lay["uirevision"], "keep")
+        gl3 = apply_patch(live3, r["radar-plot"]["figure"])["layout"]["scene"]
+        self.assertEqual(gl3["xaxis"]["range"], [-1.5, 1.5])                     # ranges and camera are the user's
+        self.assertEqual(gl3["yaxis"]["range"], [-4.0, 4.0])
+        self.assertEqual(gl3["camera"], {"eye": {"x": 9, "y": 9, "z": 9}})
+        self.assertEqual(apply_patch(livef, r["floor-plot"]["figure"])["layout"]["xaxis"]["range"], [-2.0, 3.0])
+        self.assertEqual(apply_patch(livef, r["floor-plot"]["figure"])["layout"]["yaxis"]["scaleanchor"], "x")
+        # and back to light
+        back = cl.call("floor-plot.figure@", {"theme.data": "light"})
+        round_trip = apply_patch(apply_patch(lightf, r["floor-plot"]["figure"]), back["floor-plot"]["figure"])
+        for g, d in zip(round_trip["data"], lightf["data"]):
+            for attr in V.THEME_TRACE_KEYS:
+                self.assertEqual(g.get(attr), d.get(attr))
+        self.assertEqual(round_trip["layout"]["paper_bgcolor"], V.COL["surface"])
+
+    def test_plotly_theme_values(self):
+        for theme, pal in (("light", V.COL), ("dark", V.DARK_COL)):
+            d3, floor = self.figs(theme)
+            for lay, axes in ((floor["layout"], [floor["layout"]["xaxis"], floor["layout"]["yaxis"]]),
+                              (d3["layout"], [d3["layout"]["scene"][a] for a in ("xaxis", "yaxis", "zaxis")])):
+                self.assertEqual((lay["paper_bgcolor"], lay["plot_bgcolor"]), (pal["surface"],) * 2, theme)
+                self.assertEqual(lay["font"]["color"], pal["text"], theme)
+                for ax in axes:
+                    self.assertEqual(ax["color"], pal["muted"], theme)                         # tick text
+                    self.assertEqual(ax["gridcolor"], V.rgba(pal["grid"], 0.9), theme)           # grid
+                    self.assertEqual(ax["zerolinecolor"], V.rgba(pal["text"], 0.3), theme)       # zero lines
+            self.assertEqual(d3["layout"]["legend"]["font"]["color"], pal["muted"], theme)
+            by_name = {tr.get("name"): tr for tr in floor["data"] if tr.get("name")}
+            self.assertEqual(by_name["Room map"]["marker"]["color"], pal["muted"], theme)         # room / static points
+            self.assertEqual(by_name["Static points"]["marker"]["color"], pal["muted"], theme)
+            self.assertEqual(by_name["Moving points"]["marker"]["color"], pal["accent"], theme)
+            zones = by_name[V.ZONES_NAME]                                                         # zone fill / ring
+            self.assertEqual((zones["fillcolor"], zones["line"]["color"]), (V.rgba(pal["live"], 0.5), pal["text"]), theme)
+            labels = [tr for tr in floor["data"] if tr.get("mode") == "text"]
+            self.assertTrue(labels and all(tr["textfont"]["color"] in (pal["text"], pal["muted"]) for tr in labels), theme)
+            disk = next(tr for tr in d3["data"] if tr["type"] == "mesh3d")
+            self.assertEqual(disk["color"], pal["live"], theme)
+            wedges = [tr for tr in floor["data"] if tr.get("fill") == "toself" and tr.get("name") != V.ZONES_NAME]
+            sensors = V.PALETTES[theme]["sensors"]
+            self.assertEqual([w["line"]["color"] for w in wedges], [V.rgba(c, 0.6) for c in sensors], theme)
+            self.assertEqual(list(floor["data"][-1]["marker"]["color"]), sensors, theme)
+            self.assertEqual(list(d3["data"][V.build_base_figure(self.SENSORS, 4.0, True)[1]["sensors"]]["marker"]["color"]), sensors, theme)
+        self.assertNotEqual(self.figs("light")[1]["layout"]["paper_bgcolor"], self.figs("dark")[1]["layout"]["paper_bgcolor"])
+        self.assertEqual(V.norm_theme("nope"), "light")
+        self.assertEqual(V.build_floor_figure(self.SENSORS, 4.0)[0].data[-1].marker.color,             # default arg = light
+                         V.build_floor_figure(self.SENSORS, 4.0, theme="light")[0].data[-1].marker.color)
+
+    def test_sensor_and_track_colours_suit_each_theme(self):
+        for theme in ("light", "dark"):
+            pal = V.PALETTES[theme]
+            surface = pal["col"]["surface"]
+            for c in pal["sensors"]:
+                self.assertGreater(contrast(c, surface), 4.4, (theme, c))
+            for c in pal["tracks"]:
+                self.assertGreater(contrast(c, surface), 3.0, (theme, c))
+            self.assertFalse(set(pal["tracks"]) & set(pal["sensors"]), theme)
+            s1, s2, s3 = (hue(c) for c in pal["sensors"])                    # the identity survives: amber, blue, pink
+            self.assertTrue(20 <= s1 <= 45 and 195 <= s2 <= 215 and 315 <= s3 <= 340, (theme, s1, s2, s3))
+            for i in range(3):
+                self.assertEqual(V.sensor_color(i, theme), pal["sensors"][i])
+        self.assertEqual(V.DARK_SENSOR_COLORS, ["#F0A23A", "#58A6E7", "#D678AB"])
+        self.assertEqual(V.sensor_color(0), V.SENSOR_COLORS[0])                  # default stays light
+        self.assertEqual(V.sensor_color(4, "dark"), V.DARK_SENSOR_COLORS[1])
+        dark_muted_on_surface = contrast(V.DARK_COL["muted"], V.DARK_COL["surface"])
+        self.assertGreater(dark_muted_on_surface, 4.5)
+        self.assertGreater(contrast(V.DARK_COL["text"], V.DARK_COL["bg"]), 12)
+        self.assertGreater(contrast(V.DARK_COL["danger"], V.DARK_COL["surface"]), 4.5)
+
+    def test_live_points_sparklines_and_tracks_use_the_chosen_theme(self):
+        src = V.MockSource()
+        eng = V.Engine(src, 30.0, 0.4, 0.1, classify=False)
+        eng.start()
+        try:
+            time.sleep(0.8)
+            app = V.create_app(src, eng, V.RecordingController(src, root="/nonexistent"), mock_args([]))
+            cl = Client(app)
+            slots = V.build_floor_figure(src.sensors, 4.0, zone=True)[1]
+            for theme, pal in (("dark", V.DARK_SENSOR_COLORS), ("light", V.SENSOR_COLORS), (None, V.SENSOR_COLORS)):
+                st = {"follow.value": "free", "zoom.value": 2.5, "show-s.value": 1.0, "view-mode.value": "floor",
+                      "cam-top.n_clicks": 0, "cam-iso.n_clicks": 0, "show-tracks.value": ["on"], "theme.data": theme}
+                colors = set()
+                for _ in range(20):
+                    patch = cl.call("floor-plot.figure", {"tick.n_intervals": 31}, st)["floor-plot"]["figure"]
+                    for op in patch["operations"]:
+                        if op["location"] == ["data", slots["moving"], "marker", "color"]:
+                            colors |= set(op["params"]["value"])
+                    if colors:
+                        break
+                    time.sleep(0.2)
+                self.assertTrue(colors, theme)
+                self.assertLessEqual(colors, set(pal), theme)
+                r = cl.call("clock.children", {"slow-tick.n_intervals": 3, "theme.data": theme})
+                for i in range(3):
+                    self.assertEqual(r[f"spark-{i}"]["figure"]["data"][0]["line"]["color"], pal[i], (theme, i))
+        finally:
+            eng.halt.set()
+            eng.join(2)
+
+    def test_theme_does_not_touch_tracking_or_recording(self):
+        args, eng, app = preset_app()
+        cl = Client(app)
+        before = eng.config.snapshot()
+        for theme in ("dark", "light", "dark"):
+            cl.call("theme.data", {"theme-toggle.n_clicks": 1}, {"theme.data": theme})
+            cl.call("app-root.className", {"theme.data": theme})
+            cl.call("floor-plot.figure@", {"theme.data": theme})
+        self.assertEqual(eng.config.snapshot(), before)
+        self.assertEqual(cl.status()["rec-badge"]["className"], "rec-badge off")
+        theme_cbs = [d for d in cl.deps if any(i["id"] in ("theme", "theme-toggle") for i in d["inputs"])]
+        for d in theme_cbs:                                                     # only presentation props are written
+            outs = [o.split(".")[0] for o in d["output"].strip(".").split("...")]
+            self.assertTrue(set(outs) <= {"theme", "app-root", "theme-toggle", "radar-plot", "floor-plot",
+                                          "alert-strip", "clock", "conn-state", "timeline",
+                                          *[f"{k}-{i}" for i in range(3) for k in ("sdot", "sstate", "sfps", "sppf", "sage", "spark")]}, outs)
+
+    def test_theme_control_sits_quietly_in_the_header(self):
+        args, eng, app = preset_app()
+        header = next(c for c in app.layout._traverse() if getattr(c, "className", None) == "header")
+        self.assertIn("theme-toggle", ids_in(header))
+        ids = [i for i in ids_in(header)]
+        self.assertEqual(ids.index("theme-toggle"), ids.index("clock") + 1)     # next to the clock
+        btn = app.layout["theme-toggle"]
+        self.assertEqual(btn.className, "theme-toggle")
+        css, _, _ = css_blocks()
+        rule = css[css.index(".theme-toggle {"):css.index("}", css.index(".theme-toggle {"))]
+        self.assertIn("background: transparent", rule)
+        self.assertIn("border: 0", rule)
+
+    def test_css_tokens_match_the_plotly_palettes_and_components_use_only_tokens(self):
+        css, light_block, dark_block = css_blocks()
+        light, dark = css_tokens(light_block), css_tokens(dark_block)
+        for tokens, pal, sensors in ((light, V.COL, V.SENSOR_COLORS), (dark, V.DARK_COL, V.DARK_SENSOR_COLORS)):
+            for token, key in (("--bg", "bg"), ("--surface", "surface"), ("--surface-2", "surface2"),
+                               ("--text", "text"), ("--muted", "muted"), ("--border", "border"),
+                               ("--border-strong", "grid"), ("--live", "live"), ("--danger", "danger"),
+                               ("--ok", "ok")):
+                self.assertEqual(tokens[token].upper(), pal[key].upper(), token)
+            for i, c in enumerate(sensors):
+                self.assertEqual(tokens[f"--s{i + 1}"].upper(), c.upper(), i)
+        self.assertEqual(dark["--accent"].upper(), "#FF6840")
+        for name in ("--bg", "--surface", "--surface-2", "--text", "--muted", "--border", "--accent", "--live",
+                     "--danger", "--s1", "--s2", "--s3"):
+            self.assertIn(name, light, name)
+            self.assertIn(name, dark, name)
+        self.assertEqual({k for k in dark if k not in light}, set())              # dark only overrides existing names
+        rest = re.sub(r"/\*.*?\*/", "", css.replace(light_block, "").replace(dark_block, ""), flags=re.S)   # component rules only
+        self.assertEqual(re.findall(r"#[0-9A-Fa-f]{3,8}\b|rgba?\(", rest), [])    # no literal colour in a component rule
+        self.assertNotIn("theme-dark", rest.replace(":root:has(.app.theme-dark)", ""))   # no per-component dark overrides
+        for banned in ("backdrop-filter", "gradient(", "text-shadow", "#0B0F1A", "#38BDF8", "@import", "url(", "box-shadow: 0 0"):
+            self.assertNotIn(banned, css, banned)
+        self.assertIn("color-scheme: dark", dark_block)
+
+    def test_active_track_keeps_the_lime_block_in_both_themes(self):
+        css, light_block, dark_block = css_blocks()
+        light, dark = css_tokens(light_block), css_tokens(dark_block)
+        rule = css[css.index(".presence.yes .value {"):]
+        rule = rule[:rule.index("}")]
+        self.assertIn("background: var(--live)", rule)
+        self.assertIn("color: var(--on-live)", rule)                              # near-black text on the lime block
+        self.assertEqual(light["--live"], dark["--live"])                         # the same lime
+        for tokens in (light, dark):
+            self.assertGreater(contrast(tokens["--on-live"], tokens["--live"]), 12)
+            self.assertLess(sum(int(tokens["--on-live"][i:i + 2], 16) for i in (1, 3, 5)), 150)   # dark text
+        self.assertEqual(re.findall(r"[^-]color:\s*var\(--live\)", css), [])        # lime is never text
+        self.assertIn(".presence.no .value { color: var(--muted); }", css)         # NO ACTIVE TRACKS stays quiet
+        self.assertIn("box-shadow: inset 0 -0.14em 0 var(--accent)", css)          # learning: orange
+        self.assertIn(".rec-badge.on { background: var(--danger)", css)            # REC / error: red
+        self.assertIn(".alert-strip { padding: 12px 40px; background: var(--danger)", css)
+        for tokens in (light, dark):                                              # text on red and on orange stays readable
+            self.assertGreater(contrast(tokens["--on-danger"], tokens["--danger"]), 4.5)
+            self.assertGreater(contrast(tokens["--on-accent"], tokens["--accent"]), 4.5)
+        self.assertGreater(contrast(dark["--accent-text"], dark["--surface"]), 4.5)
+
+    def test_presence_strings_do_not_depend_on_the_theme(self):
+        args, eng, app = preset_app()
+        eng.state = {"learning": False, "left": 0.0, "tracks": [{}], "zones": []}
+        r = Client(app).call("presence-card.className", {"tick.n_intervals": 3})
+        self.assertEqual((r["presence-card"]["className"], r["presence-text"]["children"]),
+                         ("card presence yes", "ACTIVE TRACK"))                  # the lime block comes from CSS, in both themes
+
+
+def contrast(fg, bg):
+    def lum(h):
+        h = h.lstrip("#")
+        c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    hi, lo = sorted((lum(fg), lum(bg)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
 
 
 class MockModeUnchangedTest(unittest.TestCase):
