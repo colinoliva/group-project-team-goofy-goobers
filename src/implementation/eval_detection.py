@@ -4,19 +4,23 @@
 usage: python3 eval_detection.py SESSION[:LEARN_S] ... [--poses sensors.mac.json]
            [--window-s 0.0] [--eps 0.4] [--min-samples 4] [--vmove 0.1] [--min-points 5]
            [--confirm-hits 3] [--gate 0.9] [--max-misses 25] [--min-new-points 6]
-           [--min-sensors 1] [--init-moving-min 0] [--moving-tracks-only]
-           [--sweep PARAM=v1,v2,...]
+           [--min-sensors 1] [--init-moving-min 0] [--xy-cluster 0] [--max-misses-still -1]
+           [--moving-tracks-only] [--sweep PARAM=v1,v2,...]
        e.g. python3 eval_detection.py data/..._walk:45 data/..._empty:45 --sweep window-s=0,0.3,0.5,1.0
 
 Pipeline per 0.1 s tick, as radar_dash_viewer.py runs it with --no-classify:
   world points (T from meta.json or --poses; 0.3-9 m sensor-range filter)
   -> background learned from |Doppler| < 0.05 points for the first LEARN_S seconds, then frozen
   -> foreground = |Doppler| >= vmove or not background
-  -> pool of the last window-s seconds -> tracking.cluster(eps, min-samples)
+  -> pool of the last window-s seconds -> tracking.cluster(eps, min-samples, xy-cluster)
   -> tracking.detections(min-points) -> [min-sensors gate]
-  -> Tracker.update(min-new-points, ...)  [init-moving-min gate on NEW tracks only]
+  -> Tracker.update(min-new-points, max-misses, max-misses-still, ...)
+     [init-moving-min gate on NEW tracks only]
 min-new-points is Tracker's min_new_points (6 in the viewer): a detection needs that many
 points to start a track, so with min-points 5 a 5-point detection can only extend one.
+xy-cluster 1 clusters on x, y only (viewer --xy-cluster). max-misses-still >= 0 keeps tracks
+whose last 5 detections had no moving point for that many misses instead of max-misses
+(viewer --max-misses-still); -1 = off.
 init-moving-min exists only in this script; the min-sensors gate (passes_sensor_gate) is
 also used by radar_dash_viewer.py --sparse.
 
@@ -46,9 +50,9 @@ PERSON_ROLES = {"walk", "two_people", "pose_check"}
 QUIET_ROLES = {"empty", "fan", "chair"}
 DEFAULTS = {"window-s": 0.0, "eps": 0.4, "min-samples": 4, "vmove": 0.1, "min-points": 5,
             "confirm-hits": 3, "gate": 0.9, "max-misses": 25, "min-new-points": 6,
-            "min-sensors": 1, "init-moving-min": 0}
+            "min-sensors": 1, "init-moving-min": 0, "xy-cluster": 0, "max-misses-still": -1}
 INT_PARAMS = {"min-samples", "min-points", "confirm-hits", "max-misses", "min-new-points",
-              "min-sensors", "init-moving-min"}
+              "min-sensors", "init-moving-min", "xy-cluster", "max-misses-still"}
 ACTIVE_BLOCK_S = 5.0        # active-window inference for person sessions without go/done
 ACTIVE_MIN_MOVING = 0.3     # moving points per sensor frame, mean over sensors
 ACTIVE_VMOVE = 0.1
@@ -172,7 +176,7 @@ def prepare(path, learn_s, poses):
     return {"name": os.path.basename(os.path.normpath(path)), "scenario": scenario, "role": role,
             "ticks": merged, "snr": snrs, "n_frames": n_frames,
             "sensor_names": {i: name for i, (name, _) in Ts.items()},
-            "n_learn": n_learn, "bg": bg, "start": start,
+            "n_learn": n_learn, "bg": bg, "start": start, "n_sensors": max(Ts) + 1 if Ts else 0,
             "active": (a_start, a_end), "how": how, "learn_s": learn_s}
 
 
@@ -185,15 +189,22 @@ def passes_sensor_gate(d, sid, min_sensors):
     return int(np.sum(counts >= 2)) >= int(min_sensors)
 
 
-def replay(sess, p, moving_only=False):
+def replay(sess, p, moving_only=False, trace=None):
     """Run the pipeline with parameters p; return metrics over the active window.
 
     moving_only: count a confirmed track only once it has been given a detection with
     >= 1 moving point (so tracks living purely on static residual points are left out).
+    trace: optional list; when given, one dict per tick from the end of learning (also
+    outside the active window) is appended: t, present {track id: xy of the confirmed
+    track}, matched {track id: {n, n_moving, sensors {sensor: points}, xy} of the detection
+    that updated it this tick}, fg (foreground points per sensor), n_det (detections after
+    the min-sensors gate). Recording it changes nothing else (analyze_tracking_ab.py).
     """
+    still = int(p["max-misses-still"])
     tracker = GatedTracker(init_moving_min=int(p["init-moving-min"]), gate=p["gate"],
                            max_misses=int(p["max-misses"]), confirm_hits=int(p["confirm-hits"]),
-                           min_new_points=int(p["min-new-points"]))
+                           min_new_points=int(p["min-new-points"]),
+                           max_misses_still=still if still >= 0 else None)
     bg, pool = sess["bg"], deque()
     a_start, a_end = sess["active"]
     counts, ids, first_seen, series = [], set(), {}, []
@@ -208,7 +219,8 @@ def replay(sess, p, moving_only=False):
         p_sid = np.concatenate([q[3] for q in pool] + [sid[idx]])
         pool.append((t, xyz[idx], vel[idx], sid[idx]))
 
-        dets = detections(p_xyz, cluster(p_xyz, p["eps"], int(p["min-samples"])),
+        dets = detections(p_xyz, cluster(p_xyz, p["eps"], int(p["min-samples"]),
+                                         xy_only=bool(p["xy-cluster"])),
                           min_points=int(p["min-points"]))
         kept = []
         for d in dets:
@@ -216,9 +228,20 @@ def replay(sess, p, moving_only=False):
                 continue
             d["n_moving"] = int(np.sum(np.abs(p_vel[d["idx"]]) >= p["vmove"]))
             kept.append(d)
-        confirmed, _ = tracker.update(kept, t)
+        confirmed, assign = tracker.update(kept, t)
         if moving_only:
             confirmed = [tr for tr in confirmed if tr.id in tracker.moved]
+        if trace is not None:
+            shown = {tr.id for tr in confirmed}
+            trace.append({
+                "t": t, "n_det": len(kept),
+                "present": {tr.id: tr.pos[:2].copy() for tr in confirmed},
+                "fg": np.bincount(sid[idx].astype(int), minlength=sess.get("n_sensors", 3)),
+                "matched": {tid: {"n": int(kept[di]["n"]), "n_moving": kept[di]["n_moving"],
+                                  "sensors": {int(s): int(c) for s, c in
+                                              zip(*np.unique(p_sid[kept[di]["idx"]], return_counts=True))},
+                                  "xy": kept[di]["c"][:2].copy()}
+                            for di, tid in assign.items() if tid in shown}})
 
         if a_start <= t < a_end:
             counts.append(len(confirmed))

@@ -99,6 +99,13 @@ input[type="text"]:focus { outline: none; border-color: var(--accent); }
   cursor: pointer; color: var(--muted); white-space: nowrap;
 }
 .radio-row input { display: none; }
+.radio-col { display: flex; flex-direction: column; gap: 4px; }
+.radio-col label {
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: 7px; cursor: pointer; color: var(--muted);
+}
+.radio-col input { display: none; }
+.radio-col label:has(input:checked) { color: var(--text); border-color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+.hint.effective { color: var(--text); }
 .radio-row label:has(input:checked) { color: var(--text); border-color: var(--accent); background: rgba(56, 189, 248, 0.12); }
 
 /* ---------- recording badge and marks ---------- */

@@ -460,17 +460,20 @@ class EngineConfig:
     (>= 2 points from each of >= min_sensors sensors) in either mode; 1 = no gate.
     show_s is display only (how many seconds of points are drawn).
     """
-    FIELDS = ("mode", "window_s", "min_sensors", "eps", "vmove", "classify", "show_s")
-    PROCESSING = ("mode", "window_s", "min_sensors", "eps", "vmove", "classify")
+    FIELDS = ("mode", "window_s", "min_sensors", "eps", "vmove", "classify", "show_s",
+              "xy_cluster", "max_misses")
+    PROCESSING = ("mode", "window_s", "min_sensors", "eps", "vmove", "classify",
+                  "xy_cluster", "max_misses")
     LIMITS = {"window_s": (0.0, 2.0), "min_sensors": (1, 3), "eps": (0.1, 2.0),
-              "vmove": (0.0, 2.0), "show_s": (0.1, SHOW_MAX_S)}
+              "vmove": (0.0, 2.0), "show_s": (0.1, SHOW_MAX_S), "max_misses": (1, 500)}
 
     def __init__(self, mode="classic", window_s=0.0, min_sensors=1, eps=0.4, vmove=0.1,
-                 classify=True, show_s=0.1, classic_window_s=None):
+                 classify=True, show_s=0.1, classic_window_s=None, xy_cluster=False, max_misses=25):
         self._lock = threading.Lock()
         self.classic_window_s = window_s if classic_window_s is None else classic_window_s
         self._v = self.clean(dict(mode=mode, window_s=window_s, min_sensors=min_sensors, eps=eps,
-                                  vmove=vmove, classify=classify, show_s=show_s))
+                                  vmove=vmove, classify=classify, show_s=show_s,
+                                  xy_cluster=xy_cluster, max_misses=max_misses))
         self.defaults = dict(self._v)
 
     @classmethod
@@ -478,8 +481,10 @@ class EngineConfig:
         sparse = bool(getattr(args, "sparse", False))
         return cls(mode="sparse" if sparse else "classic",
                    window_s=0.5 if sparse else args.window_s, min_sensors=2 if sparse else 1,
-                   eps=args.eps, vmove=args.vmove, classify=not args.no_classify,
-                   classic_window_s=args.window_s)
+                   eps=args.eps, vmove=args.vmove,
+                   classify=not args.no_classify and not sparse,     # --sparse keeps all detections
+                   classic_window_s=args.window_s,
+                   xy_cluster=args.xy_cluster, max_misses=args.max_misses)
 
     def clean(self, values):
         out = {}
@@ -490,11 +495,11 @@ class EngineConfig:
                 if v in ("classic", "sparse"):
                     out[k] = v
                 continue
-            if k == "classify":
+            if k in ("classify", "xy_cluster"):
                 out[k] = bool(v)
                 continue
             try:
-                v = int(v) if k == "min_sensors" else float(v)
+                v = int(v) if k in ("min_sensors", "max_misses") else float(v)
             except (TypeError, ValueError):
                 continue
             if not np.isfinite(v):
@@ -531,8 +536,118 @@ def settings_label(changes):
         if k in changes:
             v = changes[k]
             parts.append(f"classifier={'on' if v else 'off'}" if k == "classify" else
+                         f"xy_cluster={'on' if v else 'off'}" if k == "xy_cluster" else
                          f"{k}={v:g}" if isinstance(v, (int, float)) else f"{k}={v}")
     return "settings " + " ".join(parts) if parts else ""
+
+
+# ---------------------------------------------------------------------------
+# Tracking presets: what the web app offers as ready-made tracking settings
+# ---------------------------------------------------------------------------
+TICK_S = 0.1                    # one Engine tick; max_misses counts these
+TRACKING_PRESETS = {
+    "recommended": {
+        "label": "Recommended Tracking",
+        "chip": "chip live",
+        "values": dict(mode="classic", window_s=0.0, min_sensors=1, eps=0.6, vmove=0.1,
+                       classify=False, xy_cluster=True, max_misses=50),
+        "about": ("Current recommended configuration from our rig-v2 testing. Uses XY clustering and a "
+                  "larger clustering radius (0.6 m) to better handle sparse human radar points, with "
+                  "longer track persistence (5 s) to reduce dropouts. The classifier filter is off. "
+                  "It may occasionally create duplicate tracks for one person.")},
+    "baseline": {
+        "label": "Original / Baseline Tracking",
+        "chip": "chip",
+        "values": dict(mode="classic", window_s=0.0, min_sensors=1, eps=0.4, vmove=0.1,
+                       classify=True, xy_cluster=False, max_misses=25),
+        "about": ("Original tracking configuration used before the sparse-human tracking improvements. "
+                  "It is useful for comparison and debugging, but in our current rig-v2 tests it often "
+                  "failed to create tracks from the sparse human point clouds.")},
+    "custom": {
+        "label": "Custom / Advanced",
+        "chip": "chip sparse",
+        "values": None,
+        "about": ("Manually adjust clustering and tracker parameters for experiments. Changing these "
+                  "settings means the run is no longer using the validated recommended preset.")},
+}
+DEFAULT_TRACKING_PRESET = "recommended"
+# Command-line options that choose tracking behaviour. If any is given, the command line decides
+# and no preset is applied (so every experiment keeps its explicit settings).
+TRACKING_OPTION_DESTS = ("eps", "xy_cluster", "max_misses", "max_misses_still", "no_classify", "sparse",
+                         "window_s", "vmove", "model")
+
+
+def _same(a, b):
+    return abs(a - b) < 1e-9 if isinstance(a, float) or isinstance(b, float) else a == b
+
+
+def active_tracking_preset(cfg, max_misses_still=None):
+    """'recommended' / 'baseline' when every tracking setting equals that preset, else 'custom'."""
+    if max_misses_still is None:
+        for key in ("recommended", "baseline"):
+            want = TRACKING_PRESETS[key]["values"]
+            if all(_same(cfg[k], want[k]) for k in want):
+                return key
+    return "custom"
+
+
+def effective_tracking_text(cfg, max_misses_still=None):
+    """The settings the engine really runs with, from the live config."""
+    text = (f"Effective: {cfg['mode']} mode | {'XY' if cfg['xy_cluster'] else 'XYZ'} clustering | "
+            f"eps {cfg['eps']:g} m | max misses {cfg['max_misses']} ({cfg['max_misses'] * TICK_S:g} s) | "
+            f"classifier {'on' if cfg['classify'] else 'off'} | window {cfg['window_s']:g} s | "
+            f"min sensors {cfg['min_sensors']} | moving above {cfg['vmove']:g} m/s")
+    if max_misses_still is not None:
+        text += f" | still tracks dropped after {max_misses_still} misses (--max-misses-still)"
+    return text
+
+
+def tracking_view(cfg, max_misses_still=None, chosen=None):
+    """What the UI shows: the active preset (chosen = 'custom' when the user picked it by hand)."""
+    key = chosen if chosen == "custom" else active_tracking_preset(cfg, max_misses_still)
+    p = TRACKING_PRESETS[key]
+    return {"key": key, "label": p["label"], "chip": p["chip"], "about": p["about"],
+            "effective": effective_tracking_text(cfg, max_misses_still)}
+
+
+def apply_tracking_preset_to_args(args, key):
+    """Put a preset into parsed command-line arguments, so everything downstream (EngineConfig,
+    Engine, banner) sees it exactly as if the flags had been typed."""
+    v = TRACKING_PRESETS[key]["values"]
+    args.eps, args.vmove, args.window_s = v["eps"], v["vmove"], v["window_s"]
+    args.xy_cluster, args.max_misses, args.max_misses_still = v["xy_cluster"], v["max_misses"], None
+    args.no_classify, args.sparse = not v["classify"], False
+
+
+_UNSET = object()
+
+
+def explicit_tracking_options(argv=None):
+    """Names of the tracking options really present on the command line (abbreviations too)."""
+    probe = build_parser()
+    probe.set_defaults(**{d: _UNSET for d in TRACKING_OPTION_DESTS})
+    ns = probe.parse_args(argv)
+    return [d for d in TRACKING_OPTION_DESTS if getattr(ns, d) is not _UNSET]
+
+
+def parse_cli(argv=None):
+    """Parse the command line and settle the tracking settings the web app starts with.
+
+    No tracking option given -> Recommended Tracking. --tracking-preset NAME -> that preset.
+    Any explicit tracking option (--eps, --xy-cluster, --no-classify, ...) -> exactly what was
+    typed, as before; the UI then shows whichever preset those values happen to equal.
+    """
+    ap = build_parser()
+    args = ap.parse_args(argv)
+    explicit = explicit_tracking_options(argv)
+    if args.tracking_preset and explicit:
+        ap.error("--tracking-preset cannot be combined with " + ", ".join(
+            "--" + d.replace("_", "-") for d in explicit))
+    key = args.tracking_preset or (None if explicit else DEFAULT_TRACKING_PRESET)
+    if key:
+        apply_tracking_preset_to_args(args, key)
+    args.tracking_start = key or "command-line"
+    return args
 
 
 # ---------------------------------------------------------------------------
@@ -540,14 +655,19 @@ def settings_label(changes):
 # ---------------------------------------------------------------------------
 class Engine(threading.Thread):
     def __init__(self, source, learn_s, eps, v_move, classify=True, model_path=None, window_s=0.5,
-                 sparse=False, config=None):
+                 sparse=False, config=None, xy_cluster=False, max_misses=25, max_misses_still=None):
         """Settings come from config (an EngineConfig, read every tick); without one they are
-        built from the arguments, so Engine(...) with arguments behaves as before."""
+        built from the arguments, so Engine(...) with arguments behaves as before.
+        xy_cluster, max_misses: tracking.cluster / Tracker options; they live in the config, so
+        the UI can change them while running. max_misses_still is fixed for the run
+        (--max-misses-still)."""
         super().__init__(daemon=True)
         self.src, self.learn_s = source, learn_s
+        self.max_misses_still = max_misses_still
         self.config = config or EngineConfig(
             mode="sparse" if sparse else "classic", window_s=window_s,
-            min_sensors=2 if sparse else 1, eps=eps, vmove=v_move, classify=classify)
+            min_sensors=2 if sparse else 1, eps=eps, vmove=v_move, classify=classify,
+            xy_cluster=xy_cluster, max_misses=max_misses)
         self.heat, self._gate = None, None       # heat map (sparse mode) and gate, made on first use
         self.pool = deque()                       # (t, xyz, vel, snr, sid) of recent foreground points
         self.history = deque()                    # (t, xyz, sid, moving) of recent live points, drawing only
@@ -558,7 +678,7 @@ class Engine(threading.Thread):
             from xgboost import XGBClassifier
             self.model = XGBClassifier()
             self.model.load_model(model_path)
-        self.bg, self.tracker = Background(), Tracker()
+        self.bg, self.tracker = Background(), self.new_tracker()
         if hasattr(source, "sensors"):
             self.sensor_pos = np.asarray([sensor["T"][:3, 3] for sensor in source.sensors])
         else:
@@ -571,6 +691,14 @@ class Engine(threading.Thread):
             for _ in range(5):
                 self.bg.learn(source.background_points())
             self.bg.freeze()
+
+    @property
+    def xy_cluster(self):
+        return self.config.snapshot()["xy_cluster"]
+
+    def new_tracker(self):
+        return Tracker(max_misses=self.config.snapshot()["max_misses"],
+                       max_misses_still=self.max_misses_still)
 
     def new_heat_map(self):
         from presence import HEAT_DEFAULTS, HeatMap
@@ -593,7 +721,7 @@ class Engine(threading.Thread):
     def relearn(self):
         if self.src.live:
             self.bg.reset()
-            self.tracker = Tracker()
+            self.tracker = self.new_tracker()
             self.pool.clear()
             self.heat = None
             self.t_learn = time.time()
@@ -603,6 +731,7 @@ class Engine(threading.Thread):
             t0 = time.time()
             c = self.config.snapshot()            # live settings, fixed for this tick
             sparse = c["mode"] == "sparse"
+            self.tracker.max_misses = c["max_misses"]     # live setting; existing tracks are kept
             fr = self.src.next_frame()
             xyz, vel, snr, sid = fr["xyz"], fr["vel"], fr["snr"], fr["sid"]
             if self.health is not None:
@@ -641,7 +770,7 @@ class Engine(threading.Thread):
                 p_sid = np.concatenate([p[4] for p in self.pool] + [sid[idx]])
                 n_old = len(p_xyz) - len(idx)
                 self.pool.append((t0, xyz[idx], vel[idx], snr[idx], sid[idx]))
-                lab = cluster(p_xyz, c["eps"])
+                lab = cluster(p_xyz, c["eps"], xy_only=c["xy_cluster"])
                 dets = detections(p_xyz, lab)
                 if c["min_sensors"] >= 2:         # eval_detection's min-sensors gate
                     dets = [d for d in dets
@@ -651,6 +780,7 @@ class Engine(threading.Thread):
                         gated.append((d["lo"].copy(), d["hi"].copy(), d["n"], int(np.sum(cnt >= 2))))
                 for d in dets:
                     d["pool_idx"] = d["idx"]
+                    d["n_moving"] = int(np.sum(np.abs(p_vel[d["idx"]]) >= c["vmove"]))   # Tracker still/moving
                     cur = d["idx"][d["idx"] >= n_old] - n_old
                     d["idx"] = idx[cur]               # this tick's points, for rendering
                 if c["classify"]:
@@ -1061,8 +1191,15 @@ def save_preset(folder, name, values):
     (Path(folder) / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n")
 
 
+# Saved presets from before xy_cluster / max_misses were settings were written while those two
+# were fixed at the program defaults (--xy-cluster off, --max-misses 25), so that is what a preset
+# without them means. Loading never inherits them from whatever mode was active before.
+LEGACY_PRESET_DEFAULTS = {"xy_cluster": False, "max_misses": 25}
+
+
 def load_preset(folder, name):
-    """Settings dict from presets/<name>.json, or raises ValueError with a readable reason."""
+    """(settings dict, legacy) from presets/<name>.json, or raises ValueError with a readable reason.
+    legacy is True when the file lacked xy_cluster / max_misses and LEGACY_PRESET_DEFAULTS were used."""
     if not preset_name_ok(name or ""):
         raise ValueError("choose a preset")
     try:
@@ -1071,7 +1208,20 @@ def load_preset(folder, name):
         raise ValueError(f"cannot read preset {name!r}: {e}")
     if not isinstance(data, dict):
         raise ValueError(f"preset {name!r} is not a settings object")
-    return {k: data[k] for k in EngineConfig.FIELDS if k in data}
+    values = {k: data[k] for k in EngineConfig.FIELDS if k in data}
+    legacy = any(k not in values for k in LEGACY_PRESET_DEFAULTS)
+    return {**LEGACY_PRESET_DEFAULTS, **values}, legacy
+
+
+def tracking_card(view):
+    """The three tracking choices, the explanation of the active one and the effective settings."""
+    return card(
+        "Tracking mode",
+        dcc.RadioItems(id="trk-preset", value=view["key"], className="radio-col",
+                       options=[{"label": TRACKING_PRESETS[k]["label"], "value": k}
+                                for k in ("recommended", "baseline", "custom")]),
+        html.Div(view["about"], id="trk-explain", className="hint"),
+        html.Div(view["effective"], id="trk-effective", className="hint effective"))
 
 
 def detection_card(cfg, live, presets):
@@ -1083,7 +1233,9 @@ def detection_card(cfg, live, presets):
         return html.Div(className="field", children=[html.Label(label), comp])
 
     return card(
-        "Detection",
+        "Custom / Advanced: detection settings",
+        html.Div("Changing any value here switches Tracking mode to Custom / Advanced "
+                 "(unless the values equal a preset).", className="hint"),
         dcc.RadioItems(id="cfg-mode", value=cfg["mode"], className="radio-row",
                        options=[{"label": "Classic", "value": "classic"},
                                 {"label": "Sparse", "value": "sparse"}]),
@@ -1094,6 +1246,11 @@ def detection_card(cfg, live, presets):
               dcc.RadioItems(id="cfg-minsens", value=cfg["min_sensors"], className="radio-row",
                              options=[{"label": str(n), "value": n} for n in (1, 2, 3)])),
         field("DBSCAN eps (m)", slider("cfg-eps", 0.1, 1.5, 0.05, cfg["eps"])),
+        html.Div(className="field", children=[dcc.Checklist(
+            id="cfg-xy", className="switch", value=["on"] if cfg["xy_cluster"] else [],
+            options=[{"label": "XY-only clustering (ignore z)", "value": "on"}])]),
+        field("Max misses: ticks (0.1 s) a track survives without a detection",
+              slider("cfg-maxmiss", 5, 200, 5, cfg["max_misses"])),
         field("Moving above |Doppler| (m/s)", slider("cfg-vmove", 0.05, 1.0, 0.05, cfg["vmove"])),
         html.Div(className="field", children=[dcc.Checklist(
             id="cfg-classify", className="switch", value=["on"] if cfg["classify"] else [],
@@ -1118,12 +1275,14 @@ def detection_card(cfg, live, presets):
         html.Div(id="cfg-preset-msg", className="hint"))
 
 
-def build_layout(source, args, can_record, fig3d, figfloor, cfg=None, presets=()):
+def build_layout(source, args, can_record, fig3d, figfloor, cfg=None, presets=(), max_misses_still=None):
     live = getattr(source, "live", False)
     cfg = cfg or EngineConfig.from_args(args).snapshot()
     sparse = cfg["mode"] == "sparse"
+    view = tracking_view(cfg, max_misses_still)
     chips = [html.Span(source.label, className="chip live" if live else "chip"),
-             html.Span(cfg["mode"], id="mode-chip", className="chip sparse" if sparse else "chip")]
+             html.Span(cfg["mode"], id="mode-chip", className="chip sparse" if sparse else "chip"),
+             html.Span(view["label"], id="preset-chip", className=view["chip"])]
     header = html.Div(className="header", children=[
         html.Div(["Radar Array", html.Span("presence monitor", className="sub")], className="brand"),
         *chips,
@@ -1132,6 +1291,7 @@ def build_layout(source, args, can_record, fig3d, figfloor, cfg=None, presets=()
         html.Span(id="clock", className="clock"),
     ])
     left = html.Div(className="col left", children=[
+        tracking_card(view),
         card("View",
              dcc.RadioItems(id="view-mode", value="both", className="radio-row",
                             options=[{"label": "Floor plan", "value": "floor"},
@@ -1211,7 +1371,8 @@ def create_app(source, engine, rec_ctl, args, presets_dir=PRESETS_DIR):
     ui = {"mode": "free", "ids": (), "cam_top": 0, "cam_iso": 0, "map3d": False, "mapf": False}
     app = Dash(__name__, title=APP_TITLE, update_title=None)    # favicon: assets/favicon.ico
     app.layout = build_layout(source, args, rec_ctl.can_record, fig3d, figfloor,
-                              cfg=config.snapshot(), presets=list_presets(presets_dir))
+                              cfg=config.snapshot(), presets=list_presets(presets_dir),
+                              max_misses_still=engine.max_misses_still)
     app.rec_ctl = rec_ctl                         # for tests and shutdown
 
     @app.callback(Output("dummy", "children"), Input("relearn", "n_clicks"), prevent_initial_call=True)
@@ -1287,27 +1448,43 @@ def create_app(source, engine, rec_ctl, args, presets_dir=PRESETS_DIR):
     @app.callback(Output("cfg-mode", "value"), Output("cfg-window", "value"), Output("cfg-minsens", "value"),
                   Output("cfg-eps", "value"), Output("cfg-vmove", "value"), Output("cfg-classify", "value"),
                   Output("show-s", "value"), Output("show-tracks", "value"), Output("cfg-msg", "children"),
+                  Output("cfg-xy", "value"), Output("cfg-maxmiss", "value"), Output("trk-preset", "value"),
+                  Output("trk-explain", "children"), Output("trk-effective", "children"),
+                  Output("preset-chip", "children"), Output("preset-chip", "className"),
                   Input("cfg-mode", "value"), Input("cfg-window", "value"), Input("cfg-minsens", "value"),
                   Input("cfg-eps", "value"), Input("cfg-vmove", "value"), Input("cfg-classify", "value"),
                   Input("show-s", "value"), Input("cfg-reset", "n_clicks"), Input("cfg-load", "n_clicks"),
+                  Input("cfg-xy", "value"), Input("cfg-maxmiss", "value"), Input("trk-preset", "value"),
                   State("cfg-preset", "value"), prevent_initial_call=True)
-    def _settings(mode, window_s, min_sensors, eps, vmove, classify, show_s, _reset, _load, preset):
-        """Every Detection control lands here; Engine reads the result on its next tick."""
+    def _settings(mode, window_s, min_sensors, eps, vmove, classify, show_s, _reset, _load,
+                  xy_cluster, max_misses, tracking, preset):
+        """Every tracking control lands here; Engine reads the result on its next tick. The
+        Tracking mode, its explanation and the header chip are computed from the engine's config."""
         trig = ctx.triggered_id
-        if trig == "cfg-reset":
+        legacy = False
+        if trig == "trk-preset":
+            values = (TRACKING_PRESETS.get(tracking) or {}).get("values")
+            new, how = (dict(values), f"{TRACKING_PRESETS[tracking]['label']} applied") if values else \
+                ({}, "Custom / Advanced: settings unchanged, adjust them below")
+        elif trig == "cfg-reset":
             new, how = dict(config.defaults), "Defaults restored"
         elif trig == "cfg-load":
             try:
-                new, how = load_preset(presets_dir, preset), f"Preset {preset!r} loaded"
+                new, legacy = load_preset(presets_dir, preset)
+                how = f"Preset {preset!r} loaded" + (
+                    " (older preset without tracking fields: xy_cluster=off, max_misses=25 assumed)"
+                    if legacy else "")
             except ValueError as e:
                 new, how = {}, f"Not loaded: {e}"
         elif trig == "cfg-mode":
             new, how = dict(mode=mode, **config.mode_defaults(mode)), f"{mode} mode"
         else:
             field = {"cfg-window": "window_s", "cfg-minsens": "min_sensors", "cfg-eps": "eps",
-                     "cfg-vmove": "vmove", "cfg-classify": "classify", "show-s": "show_s"}.get(trig)
+                     "cfg-vmove": "vmove", "cfg-classify": "classify", "show-s": "show_s",
+                     "cfg-xy": "xy_cluster", "cfg-maxmiss": "max_misses"}.get(trig)
             value = {"window_s": window_s, "min_sensors": min_sensors, "eps": eps, "vmove": vmove,
-                     "classify": "on" in (classify or []), "show_s": show_s}.get(field)
+                     "classify": "on" in (classify or []), "show_s": show_s,
+                     "xy_cluster": "on" in (xy_cluster or []), "max_misses": max_misses}.get(field)
             new, how = ({field: value} if field else {}), "Applied"
         changes = config.update(**new)
         c = config.snapshot()
@@ -1317,9 +1494,13 @@ def create_app(source, engine, rec_ctl, args, presets_dir=PRESETS_DIR):
         if changes:
             msg = f"{how}: {label[len('settings '):] if label else 'display only'}" + (" (marked)" if logged else "")
         else:
-            msg = how if trig in ("cfg-reset", "cfg-load") or how.startswith("Not") else ""
+            msg = how if trig in ("cfg-reset", "cfg-load", "trk-preset") or how.startswith("Not") else ""
+        view = tracking_view(c, engine.max_misses_still,
+                             chosen="custom" if legacy or (trig == "trk-preset" and tracking == "custom") else None)
         return (c["mode"], c["window_s"], c["min_sensors"], c["eps"], c["vmove"],
-                ["on"] if c["classify"] else [], c["show_s"], tracks, msg)
+                ["on"] if c["classify"] else [], c["show_s"], tracks, msg,
+                ["on"] if c["xy_cluster"] else [], c["max_misses"], view["key"], view["about"],
+                view["effective"], view["label"], view["chip"])
 
     @app.callback(Output("cfg-preset", "options"), Output("cfg-preset", "value"),
                   Output("cfg-preset-msg", "children"), Input("cfg-save", "n_clicks"),
@@ -1575,7 +1756,8 @@ def build_parser():
     ap.add_argument("--sparse", action="store_true",
                     help="sparse-data mode: window-s 0.5, a detection needs >= 2 points from each "
                          "of >= 2 sensors (eval_detection min-sensors gate), plus a PRESENCE "
-                         "badge and the presence.py heat-map peak (overrides --window-s)")
+                         "badge and the presence.py heat-map peak (overrides --window-s); "
+                         "also turns the classifier off, like --no-classify")
     ap.add_argument("--mock-dense", action="store_true",
                     help="mock: the original dense mock (45 tight points per person) instead of "
                          "the sparse mock that matches measured live data")
@@ -1589,6 +1771,13 @@ def build_parser():
                     help="EXPERIMENTAL: pool foreground points over this many seconds before "
                          "clustering; gave false tracks in an empty-room test "
                          "(default: %(default)s = no pooling, the previous behaviour)")
+    ap.add_argument("--xy-cluster", action="store_true",
+                    help="cluster on x, y only, ignoring z (default: x, y, z)")
+    ap.add_argument("--max-misses", type=int, default=25,
+                    help="drop a track after this many 0.1 s ticks without a detection")
+    ap.add_argument("--max-misses-still", type=int, default=None,
+                    help="tracks whose last 5 detections had no moving point are dropped after "
+                         "this many misses instead (default: off, --max-misses for all tracks)")
     ap.add_argument("--extent", type=float, default=4.0, help="half-width of the plotted area, m")
     ap.add_argument("--port", type=int, default=8050)
     ap.add_argument("--lan", action="store_true",
@@ -1596,6 +1785,14 @@ def build_parser():
                          "have no authentication, so anyone on the network can use them")
     ap.add_argument("--model", metavar="MODEL_JSON", help="XGBoost model file")
     ap.add_argument("--no-classify", action="store_true", help="keep all detections")
+    ap.add_argument("--tracking-preset", choices=("recommended", "baseline"),
+                    help="start the web app with this tracking preset (see the Tracking mode card). "
+                         "Without it, and without any explicit tracking option (--eps, --xy-cluster, "
+                         "--max-misses, --max-misses-still, --no-classify, --sparse, --window-s, "
+                         "--vmove, --model), the web app starts with the recommended preset: "
+                         "--xy-cluster --eps 0.6 --max-misses 50 --no-classify. Explicit options "
+                         "always win and are used exactly as typed; they cannot be combined with "
+                         "this option")
     ap.add_argument("--record", action="store_true", help="record raw frames to a session")
     ap.add_argument("--room", default="", help="recording room label")
     ap.add_argument("--scenario", default="", help="recording scenario label")
@@ -1617,6 +1814,14 @@ def startup_banner(args, source):
                   "  the background. Use it only on a network you trust."]
     else:
         lines.append("  Local only (127.0.0.1). Use --lan to open it from another device.")
+    if getattr(args, "sparse", False):
+        lines.append("  --sparse: classifier off, all detections are kept (same as --no-classify).")
+    if hasattr(args, "tracking_start"):
+        cfg = EngineConfig.from_args(args).snapshot()
+        view = tracking_view(cfg, args.max_misses_still)
+        how = ("command-line tracking options" if args.tracking_start == "command-line"
+               else f"{'default' if not args.tracking_preset else '--tracking-preset'}")
+        lines += [f"  Tracking: {view['label']} ({how})", "  " + view["effective"]]
     return "\n" + "\n".join(lines) + "\n"
 
 
@@ -1634,8 +1839,8 @@ def _exit_on_signal(signum, _frame):
     raise SystemExit(0)                           # runs main()'s finally: clean shutdown
 
 
-def main():
-    args = build_parser().parse_args()
+def main(argv=None):
+    args = parse_cli(argv)
 
     source = (LiveSource(args.live, args.only, args.freerun, args.slot)
               if args.live else MockSource(dense=args.mock_dense))
@@ -1643,7 +1848,7 @@ def main():
     if args.record and args.live:                 # --record: start one right away, as before
         print("  " + rec_ctl.start(args.scenario, args.people, args.room, args.notes)[1])
     engine = Engine(source, args.learn, args.eps, args.vmove, model_path=args.model,
-                    config=EngineConfig.from_args(args))
+                    config=EngineConfig.from_args(args), max_misses_still=args.max_misses_still)
     engine.start()
     app = create_app(source, engine, rec_ctl, args)
 
