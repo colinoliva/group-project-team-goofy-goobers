@@ -32,3 +32,26 @@ These tests are intended to be run manually after changes are made
 to the codebase to check for any regressions. They are separate
 from the existing automated tests and do not require changes to
 the hardware or sensor configurations.
+
+## Evidence scripts (not pytest tests, not run in CI)
+
+These two scripts produce the report evidence in `validation/results/`.
+They need `numpy` and `psutil` (`python -m pip install psutil`; psutil is a
+dev-only dependency).
+
+Dashboard load/stress test (mock data, about 13 minutes, no hardware). It runs
+the real viewer in a child process, simulates browsers over HTTP, and records
+latency, errors, engine tick rate, CPU and memory:
+
+```bash
+cd src/implementation
+python3 ../../validation/load_test_dashboard.py --baseline-s 600 --stress-s 120 --idle-s 60 --clients 8
+```
+
+Hardware evidence summary. It reads the local, git-ignored recordings in
+`src/implementation/data/` and writes a small summary (no raw data, names or
+ports). It only works on the machine that recorded the sessions:
+
+```bash
+python3 validation/summarize_hardware_sessions.py
+```
