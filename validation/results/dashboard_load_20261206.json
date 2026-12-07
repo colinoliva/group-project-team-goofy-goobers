@@ -1,0 +1,1576 @@
+{
+ "meta": {
+  "date": "20261206",
+  "started_iso": "2026-12-06T22:23:52.710922-08:00",
+  "finished_iso": "2026-12-06T22:36:56.345304-08:00",
+  "command": "cd src/implementation && python3 ../../validation/load_test_dashboard.py --baseline-s 600 --stress-s 120 --idle-s 60 --clients 8",
+  "mode": "mock data (MockSource default), viewer defaults (python3 radar_dash_viewer.py)",
+  "child_env_overrides": {},
+  "refresh_ms": {
+   "tick": 150.0,
+   "slow_tick": 1000.0
+  },
+  "callbacks_per_tick": [
+   "learn-bar.style",
+   "presence-card.className",
+   "radar-plot.figure"
+  ],
+  "callbacks_per_slow_tick": [
+   "rec-badge.children",
+   "alert-strip.children"
+  ],
+  "git": {
+   "commit": "a4fd8fe03a909445f26dcb6fbd9a7d79a016da91",
+   "branch": "main",
+   "uncommitted_changes": [
+    "M validation/README.md",
+    "?? validation/load_test_dashboard.py",
+    "?? validation/summarize_hardware_sessions.py"
+   ]
+  },
+  "host": {
+   "platform": "macOS-26.0-arm64-arm-64bit",
+   "machine": "arm64",
+   "cpu_count_logical": 8,
+   "python": "3.11.1",
+   "psutil": "7.2.2",
+   "numpy": "2.4.6",
+   "dash": "4.5.0",
+   "flask": "3.1.3",
+   "plotly": "7.1.0"
+  }
+ },
+ "results": {
+  "phases": {
+   "idle": {
+    "clients": 0,
+    "duration_s": 60.00553011894226,
+    "requests_total": 0,
+    "requests_ok": 0,
+    "errors": {
+     "total": 0,
+     "timeouts": 0,
+     "connection": 0,
+     "http_status": 0
+    },
+    "achieved_req_per_s": 0.0,
+    "expected_req_per_s": 0.0,
+    "tick_rounds_done": 0,
+    "tick_rounds_expected": 0,
+    "late_tick_rounds": 0,
+    "requests_over_one_tick_period": 0,
+    "latency": {
+     "n": 0,
+     "p50_ms": null,
+     "p95_ms": null,
+     "p99_ms": null,
+     "max_ms": null,
+     "mean_ms": null
+    },
+    "per_callback": {},
+    "engine": {
+     "ticks": 579,
+     "tick_rate_hz": 9.64911065450656,
+     "interval_median_ms": 104.47156429290771,
+     "interval_p95_ms": 105.06926774978638,
+     "interval_p99_ms": 105.55906772613527,
+     "interval_max_ms": 113.91115188598633
+    },
+    "cpu_pct": {
+     "samples": 11,
+     "median": 237.5,
+     "mean": 238.73636363636362,
+     "max": 268.9,
+     "loadgen_median": 0.0
+    },
+    "rss_mb": {
+     "first": 95.404032,
+     "last": 41.94304,
+     "max": 95.404032,
+     "slope_mb_per_min": -45.13804697567763,
+     "slope_second_half_mb_per_min": 4.253444127813334
+    }
+   },
+   "baseline": {
+    "clients": 1,
+    "duration_s": 600.0646321773529,
+    "requests_total": 13059,
+    "requests_ok": 13059,
+    "errors": {
+     "total": 0,
+     "timeouts": 0,
+     "connection": 0,
+     "http_status": 0
+    },
+    "achieved_req_per_s": 21.762655720293026,
+    "expected_req_per_s": 22.0,
+    "tick_rounds_done": 3953,
+    "tick_rounds_expected": 3999,
+    "late_tick_rounds": 27,
+    "requests_over_one_tick_period": 17,
+    "latency": {
+     "n": 13059,
+     "p50_ms": 0.8346668910235167,
+     "p95_ms": 3.5488839028403083,
+     "p99_ms": 20.731023643165834,
+     "max_ms": 632.8435000032187,
+     "mean_ms": 2.1943615198058923
+    },
+    "per_callback": {
+     "alert-strip.children": {
+      "n": 600,
+      "p50_ms": 2.0576869137585163,
+      "p95_ms": 8.522052387706909,
+      "p99_ms": 44.19632974546398,
+      "max_ms": 504.1967090219259,
+      "mean_ms": 5.459415975104396,
+      "responses_200": 600,
+      "responses_204": 0,
+      "mean_response_bytes": 10573.49,
+      "mean_request_bytes": 1708.82
+     },
+     "learn-bar.style": {
+      "n": 3953,
+      "p50_ms": 1.0353331454098225,
+      "p95_ms": 4.620742192491879,
+      "p99_ms": 42.40601151250306,
+      "max_ms": 587.3264579568058,
+      "mean_ms": 3.127087218969186,
+      "responses_200": 3953,
+      "responses_204": 0,
+      "mean_response_bytes": 143.0,
+      "mean_request_bytes": 278.7199595244118
+     },
+     "presence-card.className": {
+      "n": 3953,
+      "p50_ms": 0.6150000263005495,
+      "p95_ms": 2.3143002763390506,
+      "p99_ms": 13.877930175513034,
+      "max_ms": 632.8435000032187,
+      "mean_ms": 1.588682111262212,
+      "responses_200": 3953,
+      "responses_204": 0,
+      "mean_response_bytes": 296.40855046799896,
+      "mean_request_bytes": 582.7199595244118
+     },
+     "radar-plot.figure": {
+      "n": 3953,
+      "p50_ms": 0.7791661191731691,
+      "p95_ms": 2.761817025020714,
+      "p99_ms": 16.762790083885214,
+      "max_ms": 172.01383411884308,
+      "mean_ms": 1.505424798229017,
+      "responses_200": 3953,
+      "responses_204": 0,
+      "mean_response_bytes": 4664.89678725019,
+      "mean_request_bytes": 846.7199595244118
+     },
+     "rec-badge.children": {
+      "n": 600,
+      "p50_ms": 0.6169159896671772,
+      "p95_ms": 3.373462613672017,
+      "p99_ms": 16.04079035343598,
+      "max_ms": 38.71004097163677,
+      "mean_ms": 1.3135618537974854,
+      "responses_200": 600,
+      "responses_204": 0,
+      "mean_response_bytes": 631.0,
+      "mean_request_bytes": 1360.82
+     }
+    },
+    "engine": {
+     "ticks": 5705,
+     "tick_rate_hz": 9.50730920317572,
+     "interval_median_ms": 104.22301292419434,
+     "interval_p95_ms": 105.08108139038086,
+     "interval_p99_ms": 115.59814214706425,
+     "interval_max_ms": 1081.794023513794
+    },
+    "cpu_pct": {
+     "samples": 120,
+     "median": 229.8,
+     "mean": 221.7875,
+     "max": 282.3,
+     "loadgen_median": 0.6
+    },
+    "rss_mb": {
+     "first": 53.00224,
+     "last": 43.925504,
+     "max": 112.361472,
+     "slope_mb_per_min": -0.20887276272498181,
+     "slope_second_half_mb_per_min": 0.22551249350594
+    }
+   },
+   "stress": {
+    "clients": 8,
+    "duration_s": 120.1177430152893,
+    "requests_total": 20280,
+    "requests_ok": 20280,
+    "errors": {
+     "total": 0,
+     "timeouts": 0,
+     "connection": 0,
+     "http_status": 0
+    },
+    "achieved_req_per_s": 168.83434112992484,
+    "expected_req_per_s": 176.0,
+    "tick_rounds_done": 6120,
+    "tick_rounds_expected": 6392,
+    "late_tick_rounds": 128,
+    "requests_over_one_tick_period": 113,
+    "latency": {
+     "n": 20280,
+     "p50_ms": 1.215583411976695,
+     "p95_ms": 14.031154755502934,
+     "p99_ms": 86.78513918071982,
+     "max_ms": 1634.96870896779,
+     "mean_ms": 5.679239294066
+    },
+    "per_callback": {
+     "alert-strip.children": {
+      "n": 960,
+      "p50_ms": 3.768646507523954,
+      "p95_ms": 33.359267341438674,
+      "p99_ms": 209.86887393984938,
+      "max_ms": 531.875415937975,
+      "mean_ms": 12.453312047728105,
+      "responses_200": 960,
+      "responses_204": 0,
+      "mean_response_bytes": 10563.908333333333,
+      "mean_request_bytes": 1708.1
+     },
+     "learn-bar.style": {
+      "n": 6120,
+      "p50_ms": 1.1728330282494426,
+      "p95_ms": 14.677137939725107,
+      "p99_ms": 101.83654502267062,
+      "max_ms": 1619.766749907285,
+      "mean_ms": 6.718060716391644,
+      "responses_200": 6120,
+      "responses_204": 0,
+      "mean_response_bytes": 143.0,
+      "mean_request_bytes": 277.8588235294118
+     },
+     "presence-card.className": {
+      "n": 6120,
+      "p50_ms": 0.9692290332168341,
+      "p95_ms": 12.4968006857671,
+      "p99_ms": 70.88675433769832,
+      "max_ms": 1609.309958992526,
+      "mean_ms": 4.707192295889851,
+      "responses_200": 6120,
+      "responses_204": 0,
+      "mean_response_bytes": 296.81797385620916,
+      "mean_request_bytes": 581.8588235294118
+     },
+     "radar-plot.figure": {
+      "n": 6120,
+      "p50_ms": 1.191771007142961,
+      "p95_ms": 12.215360102709393,
+      "p99_ms": 64.19742501107979,
+      "max_ms": 1634.96870896779,
+      "mean_ms": 4.386018785028688,
+      "responses_200": 6120,
+      "responses_204": 0,
+      "mean_response_bytes": 4865.568300653595,
+      "mean_request_bytes": 845.8588235294118
+     },
+     "rec-badge.children": {
+      "n": 960,
+      "p50_ms": 2.3978538811206818,
+      "p95_ms": 16.274550196249034,
+      "p99_ms": 117.56012734491354,
+      "max_ms": 421.82054114528,
+      "mean_ms": 6.723760331563729,
+      "responses_200": 960,
+      "responses_204": 0,
+      "mean_response_bytes": 631.0,
+      "mean_request_bytes": 1360.1
+     }
+    },
+    "engine": {
+     "ticks": 1115,
+     "tick_rate_hz": 9.282558696245866,
+     "interval_median_ms": 103.77204418182373,
+     "interval_p95_ms": 106.71637058258057,
+     "interval_p99_ms": 200.8147311210624,
+     "interval_max_ms": 1533.5140228271484
+    },
+    "cpu_pct": {
+     "samples": 24,
+     "median": 217.89999999999998,
+     "mean": 204.0,
+     "max": 249.1,
+     "loadgen_median": 3.7
+    },
+    "rss_mb": {
+     "first": 46.219264,
+     "last": 33.816576,
+     "max": 46.792704,
+     "slope_mb_per_min": -2.4044492828432737,
+     "slope_second_half_mb_per_min": -8.21314525992159
+    }
+   }
+  },
+  "memory_over_run": {
+   "rss_first_mb": 95.404032,
+   "rss_end_of_idle_mb": 41.94304,
+   "rss_last_mb": 33.816576,
+   "rss_peak_mb": 112.361472,
+   "change_first_to_last_mb": -61.587456,
+   "change_end_of_idle_to_last_mb": -8.126464000000006
+  },
+  "server_threads": {
+   "count_last": 12
+  },
+  "flags": [
+   "HIGH CPU in idle: median 238% of one core (about 2.4 cores), max 269%.",
+   "HIGH CPU in baseline: median 230% of one core (about 2.3 cores), max 282%.",
+   "baseline: 27 simulated-browser tick rounds were late (requests took longer than the 150 ms refresh).",
+   "HIGH CPU in stress: median 218% of one core (about 2.2 cores), max 249%.",
+   "stress: 128 simulated-browser tick rounds were late (requests took longer than the 150 ms refresh)."
+  ]
+ },
+ "samples": [
+  {
+   "t": 1796624639.74,
+   "phase": "idle",
+   "cpu_pct": 234.8,
+   "rss_mb": 95.4,
+   "loadgen_cpu_pct": 0.0,
+   "threads": 5
+  },
+  {
+   "t": 1796624644.74,
+   "phase": "idle",
+   "cpu_pct": 228.0,
+   "rss_mb": 60.6,
+   "loadgen_cpu_pct": 0.0,
+   "threads": 5
+  },
+  {
+   "t": 1796624649.75,
+   "phase": "idle",
+   "cpu_pct": 268.9,
+   "rss_mb": 59.82,
+   "loadgen_cpu_pct": 0.0,
+   "threads": 5
+  },
+  {
+   "t": 1796624654.76,
+   "phase": "idle",
+   "cpu_pct": 213.9,
+   "rss_mb": 38.37,
+   "loadgen_cpu_pct": 0.0,
+   "threads": 5
+  },
+  {
+   "t": 1796624659.76,
+   "phase": "idle",
+   "cpu_pct": 219.6,
+   "rss_mb": 39.08,
+   "loadgen_cpu_pct": 0.0,
+   "threads": 5
+  },
+  {
+   "t": 1796624664.76,
+   "phase": "idle",
+   "cpu_pct": 244.7,
+   "rss_mb": 39.35,
+   "loadgen_cpu_pct": 0.0,
+   "threads": 5
+  },
+  {
+   "t": 1796624669.77,
+   "phase": "idle",
+   "cpu_pct": 237.5,
+   "rss_mb": 39.04,
+   "loadgen_cpu_pct": 0.0,
+   "threads": 5
+  },
+  {
+   "t": 1796624674.77,
+   "phase": "idle",
+   "cpu_pct": 266.7,
+   "rss_mb": 39.35,
+   "loadgen_cpu_pct": 0.0,
+   "threads": 5
+  },
+  {
+   "t": 1796624679.78,
+   "phase": "idle",
+   "cpu_pct": 254.4,
+   "rss_mb": 39.08,
+   "loadgen_cpu_pct": 0.0,
+   "threads": 5
+  },
+  {
+   "t": 1796624684.78,
+   "phase": "idle",
+   "cpu_pct": 254.4,
+   "rss_mb": 38.96,
+   "loadgen_cpu_pct": 0.0,
+   "threads": 5
+  },
+  {
+   "t": 1796624689.79,
+   "phase": "idle",
+   "cpu_pct": 203.2,
+   "rss_mb": 41.94,
+   "loadgen_cpu_pct": 0.0,
+   "threads": 5
+  },
+  {
+   "t": 1796624694.79,
+   "phase": "baseline",
+   "cpu_pct": 253.9,
+   "rss_mb": 53.0,
+   "loadgen_cpu_pct": 0.1,
+   "threads": 5
+  },
+  {
+   "t": 1796624699.8,
+   "phase": "baseline",
+   "cpu_pct": 275.2,
+   "rss_mb": 53.56,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624704.8,
+   "phase": "baseline",
+   "cpu_pct": 254.4,
+   "rss_mb": 53.82,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 6
+  },
+  {
+   "t": 1796624709.81,
+   "phase": "baseline",
+   "cpu_pct": 272.4,
+   "rss_mb": 52.07,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624714.81,
+   "phase": "baseline",
+   "cpu_pct": 192.1,
+   "rss_mb": 48.48,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796624719.82,
+   "phase": "baseline",
+   "cpu_pct": 251.1,
+   "rss_mb": 48.2,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624724.82,
+   "phase": "baseline",
+   "cpu_pct": 258.1,
+   "rss_mb": 48.59,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624729.82,
+   "phase": "baseline",
+   "cpu_pct": 256.7,
+   "rss_mb": 48.78,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624734.82,
+   "phase": "baseline",
+   "cpu_pct": 236.6,
+   "rss_mb": 48.59,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624739.82,
+   "phase": "baseline",
+   "cpu_pct": 231.7,
+   "rss_mb": 48.41,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624744.83,
+   "phase": "baseline",
+   "cpu_pct": 266.3,
+   "rss_mb": 48.28,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624749.83,
+   "phase": "baseline",
+   "cpu_pct": 215.9,
+   "rss_mb": 47.97,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796624754.84,
+   "phase": "baseline",
+   "cpu_pct": 208.1,
+   "rss_mb": 46.38,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 6
+  },
+  {
+   "t": 1796624759.85,
+   "phase": "baseline",
+   "cpu_pct": 234.7,
+   "rss_mb": 47.94,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624764.85,
+   "phase": "baseline",
+   "cpu_pct": 223.6,
+   "rss_mb": 48.01,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796624769.86,
+   "phase": "baseline",
+   "cpu_pct": 245.4,
+   "rss_mb": 48.32,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624774.86,
+   "phase": "baseline",
+   "cpu_pct": 253.8,
+   "rss_mb": 47.96,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 6
+  },
+  {
+   "t": 1796624779.86,
+   "phase": "baseline",
+   "cpu_pct": 213.3,
+   "rss_mb": 48.19,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796624784.87,
+   "phase": "baseline",
+   "cpu_pct": 246.3,
+   "rss_mb": 48.23,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624789.87,
+   "phase": "baseline",
+   "cpu_pct": 257.1,
+   "rss_mb": 48.02,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624794.88,
+   "phase": "baseline",
+   "cpu_pct": 223.5,
+   "rss_mb": 48.3,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796624799.88,
+   "phase": "baseline",
+   "cpu_pct": 217.2,
+   "rss_mb": 46.47,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796624804.88,
+   "phase": "baseline",
+   "cpu_pct": 218.3,
+   "rss_mb": 46.99,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796624809.9,
+   "phase": "baseline",
+   "cpu_pct": 223.0,
+   "rss_mb": 45.27,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 6
+  },
+  {
+   "t": 1796624814.9,
+   "phase": "baseline",
+   "cpu_pct": 229.5,
+   "rss_mb": 46.35,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796624819.9,
+   "phase": "baseline",
+   "cpu_pct": 212.8,
+   "rss_mb": 45.63,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796624824.91,
+   "phase": "baseline",
+   "cpu_pct": 210.6,
+   "rss_mb": 46.22,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796624829.91,
+   "phase": "baseline",
+   "cpu_pct": 247.5,
+   "rss_mb": 46.51,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624834.92,
+   "phase": "baseline",
+   "cpu_pct": 158.2,
+   "rss_mb": 46.48,
+   "loadgen_cpu_pct": 0.9,
+   "threads": 5
+  },
+  {
+   "t": 1796624839.92,
+   "phase": "baseline",
+   "cpu_pct": 246.6,
+   "rss_mb": 46.25,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624844.92,
+   "phase": "baseline",
+   "cpu_pct": 209.5,
+   "rss_mb": 42.83,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796624849.93,
+   "phase": "baseline",
+   "cpu_pct": 188.0,
+   "rss_mb": 45.99,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796624854.93,
+   "phase": "baseline",
+   "cpu_pct": 181.9,
+   "rss_mb": 46.5,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796624859.94,
+   "phase": "baseline",
+   "cpu_pct": 206.3,
+   "rss_mb": 46.97,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624864.94,
+   "phase": "baseline",
+   "cpu_pct": 215.5,
+   "rss_mb": 46.89,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796624869.95,
+   "phase": "baseline",
+   "cpu_pct": 229.8,
+   "rss_mb": 46.68,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624874.95,
+   "phase": "baseline",
+   "cpu_pct": 213.5,
+   "rss_mb": 46.83,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624879.95,
+   "phase": "baseline",
+   "cpu_pct": 259.1,
+   "rss_mb": 47.09,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624884.95,
+   "phase": "baseline",
+   "cpu_pct": 213.8,
+   "rss_mb": 47.28,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624889.96,
+   "phase": "baseline",
+   "cpu_pct": 282.3,
+   "rss_mb": 47.38,
+   "loadgen_cpu_pct": 0.4,
+   "threads": 5
+  },
+  {
+   "t": 1796624894.96,
+   "phase": "baseline",
+   "cpu_pct": 262.1,
+   "rss_mb": 47.42,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624899.96,
+   "phase": "baseline",
+   "cpu_pct": 244.1,
+   "rss_mb": 47.22,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624904.97,
+   "phase": "baseline",
+   "cpu_pct": 258.1,
+   "rss_mb": 47.28,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624909.97,
+   "phase": "baseline",
+   "cpu_pct": 235.0,
+   "rss_mb": 47.3,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624914.97,
+   "phase": "baseline",
+   "cpu_pct": 240.3,
+   "rss_mb": 47.24,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624919.98,
+   "phase": "baseline",
+   "cpu_pct": 240.1,
+   "rss_mb": 46.3,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796624924.98,
+   "phase": "baseline",
+   "cpu_pct": 196.5,
+   "rss_mb": 46.45,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796624929.99,
+   "phase": "baseline",
+   "cpu_pct": 144.7,
+   "rss_mb": 45.68,
+   "loadgen_cpu_pct": 1.1,
+   "threads": 5
+  },
+  {
+   "t": 1796624934.99,
+   "phase": "baseline",
+   "cpu_pct": 247.7,
+   "rss_mb": 46.48,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624939.99,
+   "phase": "baseline",
+   "cpu_pct": 240.7,
+   "rss_mb": 46.81,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624945.0,
+   "phase": "baseline",
+   "cpu_pct": 234.7,
+   "rss_mb": 46.74,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624950.0,
+   "phase": "baseline",
+   "cpu_pct": 263.3,
+   "rss_mb": 46.32,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624955.0,
+   "phase": "baseline",
+   "cpu_pct": 185.9,
+   "rss_mb": 45.32,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796624960.01,
+   "phase": "baseline",
+   "cpu_pct": 239.7,
+   "rss_mb": 46.35,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624965.02,
+   "phase": "baseline",
+   "cpu_pct": 248.5,
+   "rss_mb": 46.83,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624970.02,
+   "phase": "baseline",
+   "cpu_pct": 237.2,
+   "rss_mb": 46.48,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624975.02,
+   "phase": "baseline",
+   "cpu_pct": 228.1,
+   "rss_mb": 46.96,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624980.02,
+   "phase": "baseline",
+   "cpu_pct": 248.4,
+   "rss_mb": 46.87,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624985.03,
+   "phase": "baseline",
+   "cpu_pct": 246.8,
+   "rss_mb": 46.97,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796624990.03,
+   "phase": "baseline",
+   "cpu_pct": 264.3,
+   "rss_mb": 47.04,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796624995.03,
+   "phase": "baseline",
+   "cpu_pct": 190.1,
+   "rss_mb": 44.99,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 6
+  },
+  {
+   "t": 1796625000.09,
+   "phase": "baseline",
+   "cpu_pct": 188.2,
+   "rss_mb": 39.86,
+   "loadgen_cpu_pct": 0.9,
+   "threads": 6
+  },
+  {
+   "t": 1796625005.15,
+   "phase": "baseline",
+   "cpu_pct": 114.3,
+   "rss_mb": 44.94,
+   "loadgen_cpu_pct": 1.0,
+   "threads": 5
+  },
+  {
+   "t": 1796625010.15,
+   "phase": "baseline",
+   "cpu_pct": 230.8,
+   "rss_mb": 43.37,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796625015.16,
+   "phase": "baseline",
+   "cpu_pct": 111.2,
+   "rss_mb": 45.38,
+   "loadgen_cpu_pct": 1.2,
+   "threads": 5
+  },
+  {
+   "t": 1796625020.16,
+   "phase": "baseline",
+   "cpu_pct": 102.7,
+   "rss_mb": 44.07,
+   "loadgen_cpu_pct": 1.1,
+   "threads": 5
+  },
+  {
+   "t": 1796625025.16,
+   "phase": "baseline",
+   "cpu_pct": 85.7,
+   "rss_mb": 45.19,
+   "loadgen_cpu_pct": 1.4,
+   "threads": 5
+  },
+  {
+   "t": 1796625030.18,
+   "phase": "baseline",
+   "cpu_pct": 253.8,
+   "rss_mb": 46.12,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625035.18,
+   "phase": "baseline",
+   "cpu_pct": 239.0,
+   "rss_mb": 46.07,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625040.19,
+   "phase": "baseline",
+   "cpu_pct": 251.6,
+   "rss_mb": 46.25,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625045.19,
+   "phase": "baseline",
+   "cpu_pct": 240.3,
+   "rss_mb": 45.99,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625050.19,
+   "phase": "baseline",
+   "cpu_pct": 228.2,
+   "rss_mb": 45.43,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625055.2,
+   "phase": "baseline",
+   "cpu_pct": 210.7,
+   "rss_mb": 45.96,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625060.2,
+   "phase": "baseline",
+   "cpu_pct": 214.2,
+   "rss_mb": 45.97,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625065.2,
+   "phase": "baseline",
+   "cpu_pct": 231.9,
+   "rss_mb": 45.94,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625070.21,
+   "phase": "baseline",
+   "cpu_pct": 248.3,
+   "rss_mb": 45.81,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625075.21,
+   "phase": "baseline",
+   "cpu_pct": 256.4,
+   "rss_mb": 46.06,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625080.21,
+   "phase": "baseline",
+   "cpu_pct": 212.3,
+   "rss_mb": 45.37,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796625085.22,
+   "phase": "baseline",
+   "cpu_pct": 101.2,
+   "rss_mb": 45.09,
+   "loadgen_cpu_pct": 1.1,
+   "threads": 5
+  },
+  {
+   "t": 1796625090.22,
+   "phase": "baseline",
+   "cpu_pct": 216.6,
+   "rss_mb": 44.5,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625095.22,
+   "phase": "baseline",
+   "cpu_pct": 229.8,
+   "rss_mb": 45.53,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625100.23,
+   "phase": "baseline",
+   "cpu_pct": 239.9,
+   "rss_mb": 45.97,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796625105.23,
+   "phase": "baseline",
+   "cpu_pct": 261.9,
+   "rss_mb": 45.99,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796625110.24,
+   "phase": "baseline",
+   "cpu_pct": 163.3,
+   "rss_mb": 44.94,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796625115.24,
+   "phase": "baseline",
+   "cpu_pct": 259.0,
+   "rss_mb": 46.3,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796625120.25,
+   "phase": "baseline",
+   "cpu_pct": 185.4,
+   "rss_mb": 44.97,
+   "loadgen_cpu_pct": 1.0,
+   "threads": 5
+  },
+  {
+   "t": 1796625125.25,
+   "phase": "baseline",
+   "cpu_pct": 229.8,
+   "rss_mb": 45.63,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625130.25,
+   "phase": "baseline",
+   "cpu_pct": 214.8,
+   "rss_mb": 45.2,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796625135.26,
+   "phase": "baseline",
+   "cpu_pct": 245.8,
+   "rss_mb": 45.48,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625140.26,
+   "phase": "baseline",
+   "cpu_pct": 222.3,
+   "rss_mb": 43.24,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 6
+  },
+  {
+   "t": 1796625145.27,
+   "phase": "baseline",
+   "cpu_pct": 154.2,
+   "rss_mb": 45.63,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796625150.27,
+   "phase": "baseline",
+   "cpu_pct": 224.8,
+   "rss_mb": 45.69,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625155.28,
+   "phase": "baseline",
+   "cpu_pct": 202.1,
+   "rss_mb": 112.36,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 6
+  },
+  {
+   "t": 1796625160.28,
+   "phase": "baseline",
+   "cpu_pct": 230.9,
+   "rss_mb": 47.38,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625165.28,
+   "phase": "baseline",
+   "cpu_pct": 251.7,
+   "rss_mb": 47.5,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796625170.29,
+   "phase": "baseline",
+   "cpu_pct": 231.7,
+   "rss_mb": 46.58,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625175.29,
+   "phase": "baseline",
+   "cpu_pct": 229.2,
+   "rss_mb": 47.19,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625180.3,
+   "phase": "baseline",
+   "cpu_pct": 231.5,
+   "rss_mb": 45.32,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625185.3,
+   "phase": "baseline",
+   "cpu_pct": 233.8,
+   "rss_mb": 43.35,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625190.31,
+   "phase": "baseline",
+   "cpu_pct": 182.4,
+   "rss_mb": 45.61,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625195.31,
+   "phase": "baseline",
+   "cpu_pct": 246.1,
+   "rss_mb": 45.92,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625200.32,
+   "phase": "baseline",
+   "cpu_pct": 215.2,
+   "rss_mb": 45.37,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625205.32,
+   "phase": "baseline",
+   "cpu_pct": 90.0,
+   "rss_mb": 42.98,
+   "loadgen_cpu_pct": 0.9,
+   "threads": 5
+  },
+  {
+   "t": 1796625210.34,
+   "phase": "baseline",
+   "cpu_pct": 198.0,
+   "rss_mb": 44.6,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625215.34,
+   "phase": "baseline",
+   "cpu_pct": 204.3,
+   "rss_mb": 45.78,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625220.35,
+   "phase": "baseline",
+   "cpu_pct": 255.5,
+   "rss_mb": 46.01,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625225.35,
+   "phase": "baseline",
+   "cpu_pct": 197.8,
+   "rss_mb": 46.15,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625230.41,
+   "phase": "baseline",
+   "cpu_pct": 235.4,
+   "rss_mb": 45.35,
+   "loadgen_cpu_pct": 0.8,
+   "threads": 5
+  },
+  {
+   "t": 1796625235.41,
+   "phase": "baseline",
+   "cpu_pct": 190.6,
+   "rss_mb": 45.65,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625240.42,
+   "phase": "baseline",
+   "cpu_pct": 220.8,
+   "rss_mb": 44.12,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625245.42,
+   "phase": "baseline",
+   "cpu_pct": 202.8,
+   "rss_mb": 46.06,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625250.43,
+   "phase": "baseline",
+   "cpu_pct": 217.2,
+   "rss_mb": 45.91,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625255.43,
+   "phase": "baseline",
+   "cpu_pct": 218.7,
+   "rss_mb": 45.78,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625260.43,
+   "phase": "baseline",
+   "cpu_pct": 185.9,
+   "rss_mb": 45.78,
+   "loadgen_cpu_pct": 1.0,
+   "threads": 5
+  },
+  {
+   "t": 1796625265.44,
+   "phase": "baseline",
+   "cpu_pct": 253.2,
+   "rss_mb": 46.04,
+   "loadgen_cpu_pct": 0.5,
+   "threads": 5
+  },
+  {
+   "t": 1796625270.44,
+   "phase": "baseline",
+   "cpu_pct": 242.8,
+   "rss_mb": 45.83,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625275.45,
+   "phase": "baseline",
+   "cpu_pct": 264.7,
+   "rss_mb": 45.53,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625280.45,
+   "phase": "baseline",
+   "cpu_pct": 229.4,
+   "rss_mb": 44.09,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625285.46,
+   "phase": "baseline",
+   "cpu_pct": 237.6,
+   "rss_mb": 45.92,
+   "loadgen_cpu_pct": 0.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625290.46,
+   "phase": "baseline",
+   "cpu_pct": 216.9,
+   "rss_mb": 43.93,
+   "loadgen_cpu_pct": 0.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625295.46,
+   "phase": "stress",
+   "cpu_pct": 223.1,
+   "rss_mb": 46.22,
+   "loadgen_cpu_pct": 1.1,
+   "threads": 5
+  },
+  {
+   "t": 1796625300.46,
+   "phase": "stress",
+   "cpu_pct": 242.2,
+   "rss_mb": 46.22,
+   "loadgen_cpu_pct": 3.5,
+   "threads": 5
+  },
+  {
+   "t": 1796625305.47,
+   "phase": "stress",
+   "cpu_pct": 227.8,
+   "rss_mb": 46.17,
+   "loadgen_cpu_pct": 3.5,
+   "threads": 5
+  },
+  {
+   "t": 1796625310.47,
+   "phase": "stress",
+   "cpu_pct": 232.7,
+   "rss_mb": 44.48,
+   "loadgen_cpu_pct": 3.8,
+   "threads": 5
+  },
+  {
+   "t": 1796625315.47,
+   "phase": "stress",
+   "cpu_pct": 121.7,
+   "rss_mb": 45.6,
+   "loadgen_cpu_pct": 3.3,
+   "threads": 5
+  },
+  {
+   "t": 1796625320.47,
+   "phase": "stress",
+   "cpu_pct": 203.4,
+   "rss_mb": 45.76,
+   "loadgen_cpu_pct": 3.8,
+   "threads": 5
+  },
+  {
+   "t": 1796625325.48,
+   "phase": "stress",
+   "cpu_pct": 224.3,
+   "rss_mb": 46.17,
+   "loadgen_cpu_pct": 3.8,
+   "threads": 5
+  },
+  {
+   "t": 1796625330.48,
+   "phase": "stress",
+   "cpu_pct": 206.7,
+   "rss_mb": 45.91,
+   "loadgen_cpu_pct": 3.9,
+   "threads": 5
+  },
+  {
+   "t": 1796625335.49,
+   "phase": "stress",
+   "cpu_pct": 214.1,
+   "rss_mb": 46.01,
+   "loadgen_cpu_pct": 4.1,
+   "threads": 5
+  },
+  {
+   "t": 1796625340.49,
+   "phase": "stress",
+   "cpu_pct": 212.6,
+   "rss_mb": 46.42,
+   "loadgen_cpu_pct": 3.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625345.5,
+   "phase": "stress",
+   "cpu_pct": 210.0,
+   "rss_mb": 46.5,
+   "loadgen_cpu_pct": 3.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625350.5,
+   "phase": "stress",
+   "cpu_pct": 226.4,
+   "rss_mb": 46.51,
+   "loadgen_cpu_pct": 3.3,
+   "threads": 5
+  },
+  {
+   "t": 1796625355.5,
+   "phase": "stress",
+   "cpu_pct": 236.2,
+   "rss_mb": 45.86,
+   "loadgen_cpu_pct": 3.5,
+   "threads": 5
+  },
+  {
+   "t": 1796625360.5,
+   "phase": "stress",
+   "cpu_pct": 224.3,
+   "rss_mb": 46.2,
+   "loadgen_cpu_pct": 3.5,
+   "threads": 5
+  },
+  {
+   "t": 1796625365.51,
+   "phase": "stress",
+   "cpu_pct": 241.8,
+   "rss_mb": 46.79,
+   "loadgen_cpu_pct": 3.2,
+   "threads": 8
+  },
+  {
+   "t": 1796625370.51,
+   "phase": "stress",
+   "cpu_pct": 230.0,
+   "rss_mb": 45.02,
+   "loadgen_cpu_pct": 3.9,
+   "threads": 5
+  },
+  {
+   "t": 1796625375.51,
+   "phase": "stress",
+   "cpu_pct": 221.7,
+   "rss_mb": 45.83,
+   "loadgen_cpu_pct": 3.5,
+   "threads": 5
+  },
+  {
+   "t": 1796625380.52,
+   "phase": "stress",
+   "cpu_pct": 249.1,
+   "rss_mb": 46.17,
+   "loadgen_cpu_pct": 3.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625385.53,
+   "phase": "stress",
+   "cpu_pct": 213.7,
+   "rss_mb": 45.68,
+   "loadgen_cpu_pct": 3.7,
+   "threads": 5
+  },
+  {
+   "t": 1796625390.53,
+   "phase": "stress",
+   "cpu_pct": 195.6,
+   "rss_mb": 40.12,
+   "loadgen_cpu_pct": 4.2,
+   "threads": 5
+  },
+  {
+   "t": 1796625395.54,
+   "phase": "stress",
+   "cpu_pct": 189.0,
+   "rss_mb": 46.33,
+   "loadgen_cpu_pct": 4.4,
+   "threads": 5
+  },
+  {
+   "t": 1796625400.54,
+   "phase": "stress",
+   "cpu_pct": 186.6,
+   "rss_mb": 44.53,
+   "loadgen_cpu_pct": 4.6,
+   "threads": 5
+  },
+  {
+   "t": 1796625405.58,
+   "phase": "stress",
+   "cpu_pct": 66.2,
+   "rss_mb": 42.14,
+   "loadgen_cpu_pct": 4.8,
+   "threads": 7
+  },
+  {
+   "t": 1796625410.62,
+   "phase": "stress",
+   "cpu_pct": 96.8,
+   "rss_mb": 33.82,
+   "loadgen_cpu_pct": 5.3,
+   "threads": 12
+  }
+ ]
+}

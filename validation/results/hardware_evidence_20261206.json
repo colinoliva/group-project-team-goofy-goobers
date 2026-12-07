@@ -1,0 +1,673 @@
+{
+ "generated_date": "20261206",
+ "generated_at": "2026-12-06T22:43:01.739473-08:00",
+ "generated_from": "local, git-ignored raw sessions (src/implementation/data); raw data not committed",
+ "command": "python3 validation/summarize_hardware_sessions.py",
+ "repo_commit": "a4fd8fe",
+ "host_python": "3.11.1",
+ "summary": {
+  "sessions_total": 15,
+  "sessions_closed_cleanly": 15,
+  "sessions_with_3_radars": 15,
+  "configs": [
+   "mapping_v2.cfg"
+  ],
+  "total_minutes": 36.44212386608124,
+  "total_frames": 61717,
+  "healthy_sessions_n": 14,
+  "healthy_fps_median": 9.439324693206206,
+  "healthy_fps_min": 8.863641734376086,
+  "healthy_fps_max": 9.909792825751188,
+  "longest_sessions": [
+   {
+    "session": "20261120_215546_sparse_test",
+    "duration_s": 441.3359971046448
+   },
+   {
+    "session": "20261202_235210_empty",
+    "duration_s": 345.6360559463501
+   }
+  ]
+ },
+ "shakedowns": [
+  {
+   "manifest": "shakedown_20261203_004340.manifest.json",
+   "trial": "SHAKEDOWN",
+   "runner_status": "valid",
+   "recording_closed": true,
+   "viewer_exit_code": 0,
+   "sensor_problems": [],
+   "go_done_marks_recorded": true,
+   "post_hoc_status": null,
+   "excluded_from_analysis": null,
+   "session": "20261203_004717_shakedown",
+   "interval_duration_s": 25.04,
+   "audio_check_heard": true,
+   "excluded_from_holdout": true
+  },
+  {
+   "manifest": "shakedown_20261203_012125.manifest.json",
+   "trial": "SHAKEDOWN",
+   "runner_status": "valid",
+   "recording_closed": true,
+   "viewer_exit_code": 0,
+   "sensor_problems": [],
+   "go_done_marks_recorded": true,
+   "post_hoc_status": null,
+   "excluded_from_analysis": null,
+   "session": "20261203_012228_shakedown",
+   "interval_duration_s": 25.03,
+   "audio_check_heard": true,
+   "excluded_from_holdout": true
+  }
+ ],
+ "sessions": [
+  {
+   "session": "20261119_162512_empty",
+   "scenario": "empty",
+   "start_iso": "2026-11-20T00:25:12.901363+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "37b6a25",
+   "recording_closed_cleanly": true,
+   "duration_s": 206.95961904525757,
+   "frame_count": 5812,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 1917,
+    "1": 1940,
+    "2": 1955
+   },
+   "fps_by_sensor": {
+    "0": 9.26267650106562,
+    "1": 9.373809291636569,
+    "2": 9.446287198530666
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 106,
+    "1": 83,
+    "2": 68
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 5.239742956005932,
+    "1": 4.102817597627286,
+    "2": 3.361344537815126
+   },
+   "min_sensor_fps": 9.26267650106562,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": null,
+   "meta_json_sha256_12": "db87d85f059d"
+  },
+  {
+   "session": "20261119_163151_empty",
+   "scenario": "empty",
+   "start_iso": "2026-11-20T00:31:51.721137+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "37b6a25",
+   "recording_closed_cleanly": true,
+   "duration_s": 84.38835191726685,
+   "frame_count": 2290,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 776,
+    "1": 757,
+    "2": 757
+   },
+   "fps_by_sensor": {
+    "0": 9.19558188268423,
+    "1": 8.970432326278301,
+    "2": 8.970432326278301
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 22,
+    "1": 40,
+    "2": 41
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 2.756892230576441,
+    "1": 5.018820577164367,
+    "2": 5.137844611528822
+   },
+   "min_sensor_fps": 8.970432326278301,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": null,
+   "meta_json_sha256_12": "12ff090c8b0d"
+  },
+  {
+   "session": "20261119_164636_walk",
+   "scenario": "walk",
+   "start_iso": "2026-11-20T00:46:36.983765+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "37b6a25",
+   "recording_closed_cleanly": true,
+   "duration_s": 91.17286109924316,
+   "frame_count": 2495,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 844,
+    "1": 822,
+    "2": 829
+   },
+   "fps_by_sensor": {
+    "0": 9.257140664712628,
+    "1": 9.015840789566091,
+    "2": 9.092618022567262
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 21,
+    "1": 40,
+    "2": 34
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 2.4277456647398843,
+    "1": 4.640371229698376,
+    "2": 3.939745075318656
+   },
+   "min_sensor_fps": 9.015840789566091,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": null,
+   "meta_json_sha256_12": "a503d27c6f5d"
+  },
+  {
+   "session": "20261119_170124_pose_check",
+   "scenario": "pose_check",
+   "start_iso": "2026-11-20T01:01:24.358369+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "37b6a25",
+   "recording_closed_cleanly": true,
+   "duration_s": 79.42559289932251,
+   "frame_count": 2147,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 712,
+    "1": 731,
+    "2": 704
+   },
+   "fps_by_sensor": {
+    "0": 8.964364935903088,
+    "1": 9.203582539529716,
+    "2": 8.863641734376086
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 36,
+    "1": 17,
+    "2": 44
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 4.81283422459893,
+    "1": 2.272727272727273,
+    "2": 5.882352941176471
+   },
+   "min_sensor_fps": 8.863641734376086,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": null,
+   "meta_json_sha256_12": "22ee0310b8c4"
+  },
+  {
+   "session": "20261119_170815_pose_check",
+   "scenario": "pose_check",
+   "start_iso": "2026-11-20T01:08:15.758189+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "37b6a25",
+   "recording_closed_cleanly": true,
+   "duration_s": 102.42711806297302,
+   "frame_count": 2820,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 942,
+    "1": 952,
+    "2": 926
+   },
+   "fps_by_sensor": {
+    "0": 9.19678321341474,
+    "1": 9.294413608461605,
+    "2": 9.040574581339754
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 37,
+    "1": 26,
+    "2": 52
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 3.7793667007150153,
+    "1": 2.658486707566462,
+    "2": 5.316973415132924
+   },
+   "min_sensor_fps": 9.040574581339754,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": null,
+   "meta_json_sha256_12": "81e47292ed38"
+  },
+  {
+   "session": "20261120_205455_walk",
+   "scenario": "walk",
+   "start_iso": "2026-11-21T04:54:55.861649+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "38ddf5a",
+   "recording_closed_cleanly": true,
+   "duration_s": 310.52666783332825,
+   "frame_count": 8966,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 3014,
+    "1": 2929,
+    "2": 3023
+   },
+   "fps_by_sensor": {
+    "0": 9.706090691114913,
+    "1": 9.432362187881745,
+    "2": 9.735073709104308
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 44,
+    "1": 128,
+    "2": 33
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 1.4388489208633093,
+    "1": 4.187111547268564,
+    "2": 1.0798429319371727
+   },
+   "min_sensor_fps": 9.432362187881745,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": null,
+   "meta_json_sha256_12": "107ba0a7f669"
+  },
+  {
+   "session": "20261120_215546_sparse_test",
+   "scenario": "sparse_test",
+   "start_iso": "2026-11-21T05:55:46.223972+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "46fdca3",
+   "recording_closed_cleanly": true,
+   "duration_s": 441.3359971046448,
+   "frame_count": 12739,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 4227,
+    "1": 4232,
+    "2": 4280
+   },
+   "fps_by_sensor": {
+    "0": 9.577736753246846,
+    "1": 9.58906599000252,
+    "2": 9.697826662856992
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 140,
+    "1": 135,
+    "2": 86
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 3.2058621479276392,
+    "1": 3.0913670712159376,
+    "2": 1.9697663765460376
+   },
+   "min_sensor_fps": 9.577736753246846,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": null,
+   "meta_json_sha256_12": "8a1f86cdc8ee"
+  },
+  {
+   "session": "20261202_234454_walk",
+   "scenario": "walk",
+   "start_iso": "2026-12-03T07:44:54.276504+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "2b7bb0a",
+   "recording_closed_cleanly": true,
+   "duration_s": 74.28150606155396,
+   "frame_count": 1654,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 251,
+    "1": 713,
+    "2": 690
+   },
+   "fps_by_sensor": {
+    "0": 3.3790375735247866,
+    "1": 9.598620676984753,
+    "2": 9.288987751920727
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 22,
+    "1": 27,
+    "2": 48
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 8.058608058608058,
+    "1": 3.6486486486486487,
+    "2": 6.504065040650406
+   },
+   "min_sensor_fps": 3.3790375735247866,
+   "sensor_health": "unhealthy: a sensor below 5 fps",
+   "runner_manifest": {
+    "manifest": "ab_test_20261202_234056.manifest.json",
+    "trial": "A1",
+    "runner_status": "valid",
+    "recording_closed": true,
+    "viewer_exit_code": 0,
+    "sensor_problems": [
+     "sensor index 0 gave 251 frames in 79 s (3.2 fps; expected ~9.5)"
+    ],
+    "go_done_marks_recorded": true,
+    "post_hoc_status": "invalid",
+    "excluded_from_analysis": true
+   },
+   "meta_json_sha256_12": "f2dd393d432f"
+  },
+  {
+   "session": "20261202_234651_walk",
+   "scenario": "walk",
+   "start_iso": "2026-12-03T07:46:51.247946+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "2b7bb0a",
+   "recording_closed_cleanly": true,
+   "duration_s": 73.90971493721008,
+   "frame_count": 2136,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 701,
+    "1": 722,
+    "2": 713
+   },
+   "fps_by_sensor": {
+    "0": 9.484544766483456,
+    "1": 9.768675208846012,
+    "2": 9.64690501926206
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 38,
+    "1": 16,
+    "2": 25
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 5.142083897158322,
+    "1": 2.168021680216802,
+    "2": 3.3875338753387534
+   },
+   "min_sensor_fps": 9.484544766483456,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": {
+    "manifest": "ab_test_20261202_234056.manifest.json",
+    "trial": "A2",
+    "runner_status": "valid",
+    "recording_closed": true,
+    "viewer_exit_code": 0,
+    "sensor_problems": [],
+    "go_done_marks_recorded": true,
+    "post_hoc_status": null,
+    "excluded_from_analysis": null
+   },
+   "meta_json_sha256_12": "9dd62c5f8ef9"
+  },
+  {
+   "session": "20261202_234831_walk",
+   "scenario": "walk",
+   "start_iso": "2026-12-03T07:48:31.212195+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "2b7bb0a",
+   "recording_closed_cleanly": true,
+   "duration_s": 75.18504905700684,
+   "frame_count": 2144,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 687,
+    "1": 723,
+    "2": 734
+   },
+   "fps_by_sensor": {
+    "0": 9.137454967663885,
+    "1": 9.616273568589504,
+    "2": 9.762579252205665
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 64,
+    "1": 28,
+    "2": 17
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 8.5219707057257,
+    "1": 3.728362183754993,
+    "2": 2.263648468708389
+   },
+   "min_sensor_fps": 9.137454967663885,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": {
+    "manifest": "ab_test_20261202_234056.manifest.json",
+    "trial": "B1",
+    "runner_status": "valid",
+    "recording_closed": true,
+    "viewer_exit_code": 0,
+    "sensor_problems": [],
+    "go_done_marks_recorded": true,
+    "post_hoc_status": null,
+    "excluded_from_analysis": null
+   },
+   "meta_json_sha256_12": "57d9463c4da0"
+  },
+  {
+   "session": "20261202_235017_walk",
+   "scenario": "walk",
+   "start_iso": "2026-12-03T07:50:17.503985+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "2b7bb0a",
+   "recording_closed_cleanly": true,
+   "duration_s": 72.79518795013428,
+   "frame_count": 2042,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 647,
+    "1": 712,
+    "2": 683
+   },
+   "fps_by_sensor": {
+    "0": 8.887950127187034,
+    "1": 9.780866291433027,
+    "2": 9.382488310461738
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 81,
+    "1": 16,
+    "2": 44
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 11.126373626373626,
+    "1": 2.197802197802198,
+    "2": 6.052269601100413
+   },
+   "min_sensor_fps": 8.887950127187034,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": {
+    "manifest": "ab_test_20261202_234056.manifest.json",
+    "trial": "B2",
+    "runner_status": "valid",
+    "recording_closed": true,
+    "viewer_exit_code": 0,
+    "sensor_problems": [],
+    "go_done_marks_recorded": true,
+    "post_hoc_status": null,
+    "excluded_from_analysis": null
+   },
+   "meta_json_sha256_12": "3cde638e4afa"
+  },
+  {
+   "session": "20261202_235210_empty",
+   "scenario": "empty",
+   "start_iso": "2026-12-03T07:52:10.206768+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "2b7bb0a",
+   "recording_closed_cleanly": true,
+   "duration_s": 345.6360559463501,
+   "frame_count": 9837,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 3246,
+    "1": 3253,
+    "2": 3338
+   },
+   "fps_by_sensor": {
+    "0": 9.391381321929696,
+    "1": 9.411633838643654,
+    "2": 9.657557255884575
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 211,
+    "1": 204,
+    "2": 118
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 6.1035579982643915,
+    "1": 5.901070292160833,
+    "2": 3.4143518518518516
+   },
+   "min_sensor_fps": 9.391381321929696,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": {
+    "manifest": "ab_test_20261202_234056.manifest.json",
+    "trial": "E",
+    "runner_status": "valid",
+    "recording_closed": true,
+    "viewer_exit_code": 0,
+    "sensor_problems": [],
+    "go_done_marks_recorded": null,
+    "post_hoc_status": null,
+    "excluded_from_analysis": null
+   },
+   "meta_json_sha256_12": "2a3fdd90f317"
+  },
+  {
+   "session": "20261203_000543_walk",
+   "scenario": "walk",
+   "start_iso": "2026-12-03T08:05:43.102082+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "2b7bb0a",
+   "recording_closed_cleanly": true,
+   "duration_s": 76.21133804321289,
+   "frame_count": 2157,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 689,
+    "1": 737,
+    "2": 731
+   },
+   "fps_by_sensor": {
+    "0": 9.040649563314679,
+    "1": 9.670477109089868,
+    "2": 9.591748665867968
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 72,
+    "1": 24,
+    "2": 30
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 9.461235216819974,
+    "1": 3.1537450722733245,
+    "2": 3.942181340341656
+   },
+   "min_sensor_fps": 9.040649563314679,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": {
+    "manifest": "ab_test_20261203_000532.manifest.json",
+    "trial": "A1",
+    "runner_status": "valid",
+    "recording_closed": true,
+    "viewer_exit_code": 0,
+    "sensor_problems": [],
+    "go_done_marks_recorded": true,
+    "post_hoc_status": null,
+    "excluded_from_analysis": null
+   },
+   "meta_json_sha256_12": "1efbbd8791a1"
+  },
+  {
+   "session": "20261203_004717_shakedown",
+   "scenario": "shakedown",
+   "start_iso": "2026-12-03T08:47:17.383882+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "2b7bb0a",
+   "recording_closed_cleanly": true,
+   "duration_s": 75.8845329284668,
+   "frame_count": 2244,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 742,
+    "1": 750,
+    "2": 752
+   },
+   "fps_by_sensor": {
+    "0": 9.778013665834283,
+    "1": 9.883436993767807,
+    "2": 9.909792825751188
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 16,
+    "1": 8,
+    "2": 6
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 2.1108179419525066,
+    "1": 1.0554089709762533,
+    "2": 0.7915567282321899
+   },
+   "min_sensor_fps": 9.778013665834283,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": {
+    "manifest": "shakedown_20261203_004340.manifest.json",
+    "trial": "SHAKEDOWN",
+    "runner_status": "valid",
+    "recording_closed": true,
+    "viewer_exit_code": 0,
+    "sensor_problems": [],
+    "go_done_marks_recorded": true,
+    "post_hoc_status": null,
+    "excluded_from_analysis": null
+   },
+   "meta_json_sha256_12": "246ad7c4ca13"
+  },
+  {
+   "session": "20261203_012228_shakedown",
+   "scenario": "shakedown",
+   "start_iso": "2026-12-03T09:22:28.035761+00:00",
+   "config": "mapping_v2.cfg",
+   "git_commit": "2b7bb0a",
+   "recording_closed_cleanly": true,
+   "duration_s": 76.3878390789032,
+   "frame_count": 2234,
+   "sensors_with_frames": 3,
+   "frames_by_sensor": {
+    "0": 727,
+    "1": 752,
+    "2": 755
+   },
+   "fps_by_sensor": {
+    "0": 9.517221703955531,
+    "1": 9.84449892898839,
+    "2": 9.883772195992332
+   },
+   "frame_counter_gaps_by_sensor": {
+    "0": 37,
+    "1": 12,
+    "2": 8
+   },
+   "frame_gap_percent_by_sensor": {
+    "0": 4.842931937172775,
+    "1": 1.5706806282722514,
+    "2": 1.0484927916120577
+   },
+   "min_sensor_fps": 9.517221703955531,
+   "sensor_health": "ok (all sensors >= 8 fps)",
+   "runner_manifest": {
+    "manifest": "shakedown_20261203_012125.manifest.json",
+    "trial": "SHAKEDOWN",
+    "runner_status": "valid",
+    "recording_closed": true,
+    "viewer_exit_code": 0,
+    "sensor_problems": [],
+    "go_done_marks_recorded": true,
+    "post_hoc_status": null,
+    "excluded_from_analysis": null
+   },
+   "meta_json_sha256_12": "472b4235b744"
+  }
+ ]
+}
