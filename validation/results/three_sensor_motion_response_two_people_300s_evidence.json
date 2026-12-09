@@ -1,0 +1,170 @@
+{
+  "session": "20261208_202529_poster_2people_300s",
+  "meta_json_sha256_12": "fdc1795d2afb",
+  "config": "mapping_v2.cfg",
+  "scenario": "poster_2people_300s",
+  "people_label": "two_people",
+  "recording": {
+    "start_utc": "2026-12-09T04:25:29.092744+00:00",
+    "full_duration_s": 363.3,
+    "frames_by_sensor_full": {
+      "S1": 3514,
+      "S2": 3559,
+      "S3": 3547
+    },
+    "closed_cleanly": true,
+    "event_marks_recorded": false,
+    "rig_note_from_meta": "poster 300 s: 0-30 s empty, 2 people walking 30-300 s | rig: sides S1-S2 2.539 m, S1-S3 2.539 m, S2-S3 2.540 m; sensor heights S1 1.37 m, S2 1.37 m, S3 1.37 m"
+  },
+  "analysis_window": {
+    "start_s": 0.0,
+    "length_s": 300,
+    "bin_s": 1,
+    "crop": "exactly 0-300 s from recording start; frames after the window are excluded"
+  },
+  "moving_point_definition": "radar points kept by the dashboard filter (0.3-9 m, no SNR filter) with |Doppler| >= 0.1 m/s, summed over the frames that arrived in each 1 s bin, per sensor, unsmoothed",
+  "nominal_marker": {
+    "time_s": 30.0,
+    "label": "Entered room",
+    "is_recorded_event": false,
+    "statement": "The marker is the PLANNED entry time. No event mark was recorded in this session (no events.csv), so the true entry time is not logged and may differ by seconds."
+  },
+  "moving_points_per_second": {
+    "S1": {
+      "whole_window": {
+        "mean": 35.31,
+        "median": 36.0,
+        "max": 93,
+        "seconds": 300,
+        "seconds_with_any_moving_point": 266,
+        "percent_seconds_with_any_moving_point": 88.7
+      },
+      "before_nominal_marker": {
+        "mean": 0.0,
+        "median": 0.0,
+        "max": 0,
+        "seconds": 30,
+        "seconds_with_any_moving_point": 0,
+        "percent_seconds_with_any_moving_point": 0.0
+      },
+      "after_nominal_marker": {
+        "mean": 39.24,
+        "median": 38.0,
+        "max": 93,
+        "seconds": 270,
+        "seconds_with_any_moving_point": 266,
+        "percent_seconds_with_any_moving_point": 98.5
+      }
+    },
+    "S2": {
+      "whole_window": {
+        "mean": 34.63,
+        "median": 33.5,
+        "max": 105,
+        "seconds": 300,
+        "seconds_with_any_moving_point": 276,
+        "percent_seconds_with_any_moving_point": 92.0
+      },
+      "before_nominal_marker": {
+        "mean": 1.47,
+        "median": 0.0,
+        "max": 11,
+        "seconds": 30,
+        "seconds_with_any_moving_point": 8,
+        "percent_seconds_with_any_moving_point": 26.7
+      },
+      "after_nominal_marker": {
+        "mean": 38.31,
+        "median": 37.0,
+        "max": 105,
+        "seconds": 270,
+        "seconds_with_any_moving_point": 268,
+        "percent_seconds_with_any_moving_point": 99.3
+      }
+    },
+    "S3": {
+      "whole_window": {
+        "mean": 35.96,
+        "median": 38.0,
+        "max": 88,
+        "seconds": 300,
+        "seconds_with_any_moving_point": 266,
+        "percent_seconds_with_any_moving_point": 88.7
+      },
+      "before_nominal_marker": {
+        "mean": 0.0,
+        "median": 0.0,
+        "max": 0,
+        "seconds": 30,
+        "seconds_with_any_moving_point": 0,
+        "percent_seconds_with_any_moving_point": 0.0
+      },
+      "after_nominal_marker": {
+        "mean": 39.95,
+        "median": 40.0,
+        "max": 88,
+        "seconds": 270,
+        "seconds_with_any_moving_point": 266,
+        "percent_seconds_with_any_moving_point": 98.5
+      }
+    },
+    "all_sensors_summed": {
+      "whole_window": {
+        "mean": 105.9,
+        "median": 113.5,
+        "max": 225,
+        "seconds": 300,
+        "seconds_with_any_moving_point": 276,
+        "percent_seconds_with_any_moving_point": 92.0
+      },
+      "before_nominal_marker": {
+        "mean": 1.47,
+        "median": 0.0,
+        "max": 11,
+        "seconds": 30,
+        "seconds_with_any_moving_point": 8,
+        "percent_seconds_with_any_moving_point": 26.7
+      },
+      "after_nominal_marker": {
+        "mean": 117.5,
+        "median": 121.0,
+        "max": 225,
+        "seconds": 270,
+        "seconds_with_any_moving_point": 268,
+        "percent_seconds_with_any_moving_point": 99.3
+      }
+    }
+  },
+  "window_health": {
+    "S1": {
+      "frames": 2894,
+      "fps": 9.65,
+      "longest_silence_s": 0.31,
+      "seconds_with_fewer_than_5_frames": 0,
+      "radar_frame_counter_gaps": 105
+    },
+    "S2": {
+      "frames": 2931,
+      "fps": 9.77,
+      "longest_silence_s": 0.5,
+      "seconds_with_fewer_than_5_frames": 0,
+      "radar_frame_counter_gaps": 67
+    },
+    "S3": {
+      "frames": 2923,
+      "fps": 9.74,
+      "longest_silence_s": 0.4,
+      "seconds_with_fewer_than_5_frames": 0,
+      "radar_frame_counter_gaps": 74
+    }
+  },
+  "window_health_verdict": "ok (all sensors >= 8 fps)",
+  "limitations": [
+    "No event mark was recorded; the 30 s marker is nominal, not measured.",
+    "Moving points are filtered radar returns, not a count of people and not detections.",
+    "There is no ground truth for who was where; the two-person count is the operator's plan, not verified.",
+    "Motion before the nominal marker is real recorded data and is left in; its source was not recorded.",
+    "One session, one room, one pair of people: a demonstration, not an accuracy result.",
+    "Raw session data is local and git-ignored; the CSV here is the committed record of the plotted values."
+  ]
+}
